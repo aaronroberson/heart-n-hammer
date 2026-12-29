@@ -64,7 +64,7 @@ export function AboutTeaser() {
             {[
               { icon: "heart" as const, title: "Straight answers", body: "If it's not worth fixing, I'll tell you before you spend a dime." },
               { icon: "hammer" as const, title: "Real craftsmanship", body: "Level, square, sealed and finished — checked before I pack up." },
-              { icon: "clock" as const, title: "Shows up when he says", body: "Mon–Sat, 10 to 6, with a text when I'm on the way." },
+              { icon: "clock" as const, title: "Shows up when he says", body: "Sun–Fri, 10 to 6, with a text when I'm on the way." },
               { icon: "shield" as const, title: "Clean and careful", body: "Drop cloths, shoes off, dust vacuumed, tools gone." },
             ].map((v) => (
               <div key={v.title} className="rounded-2xl border border-ink/10 bg-white/60 p-4">

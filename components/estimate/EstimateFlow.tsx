@@ -1219,7 +1219,7 @@ export function EstimateFlow({
             {step === 0 ? (
               <p className="mt-10 flex items-center gap-2 text-[0.78rem] text-mist/35">
                 <LogoMark size={16} animate={false} title={null} className="text-ember/70" />
-                Heart &amp; Hammer Handyman Services · Portland, OR · Mon–Sat 10 AM–6 PM Pacific
+                Heart &amp; Hammer Handyman Services · Portland, OR · Sun–Fri 10 AM–6 PM Pacific
               </p>
             ) : null}
           </>

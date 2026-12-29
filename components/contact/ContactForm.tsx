@@ -182,7 +182,7 @@ export function ContactForm({ defaultService }: ContactFormProps) {
         </div>
         <p className="mt-7 flex items-center gap-2 text-[0.78rem] text-stone-dark">
           <LogoMark size={17} animate={false} title={null} className="text-ember-deep" />
-          Heart &amp; Hammer · Portland, OR · Mon–Sat 10 AM–6 PM Pacific
+          Heart &amp; Hammer · Portland, OR · Sun–Fri 10 AM–6 PM Pacific
         </p>
       </motion.div>
     )

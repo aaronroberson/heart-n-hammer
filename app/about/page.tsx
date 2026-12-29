@@ -31,7 +31,7 @@ const PROCESS = [
   {
     n: "03",
     title: "We pick a time that works",
-    body: "Book online in 30-minute windows, Monday to Saturday, 10 to 6 Pacific. You'll get a confirmation email and a calendar file for the visit.",
+    body: "Book online in 30-minute windows, Sunday to Friday, 10 to 6 Pacific. You'll get a confirmation email and a calendar file for the visit.",
   },
   {
     n: "04",

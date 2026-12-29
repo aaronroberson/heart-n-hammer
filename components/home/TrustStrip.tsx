@@ -19,7 +19,7 @@ const ITEMS = [
     value: "6",
     raw: 6,
     suffix: " days",
-    label: "a week, Monday to Saturday, 10 AM – 6 PM Pacific",
+    label: "a week, Sunday to Friday, 10 AM – 6 PM Pacific",
   },
   {
     value: "0",

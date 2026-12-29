@@ -167,9 +167,9 @@ Behavior when keys are missing or Resend errors: each message is retried with sh
 
 Defined in `config/site.ts` → `bookingConfig` and enforced in `lib/booking.ts`:
 
-- **Mon–Sat, 10:00 AM–6:00 PM Pacific** (`America/Los_Angeles`), 30-minute slot starts.
+- **Sun–Fri, 10:00 AM–6:00 PM Pacific** (`America/Los_Angeles`), 30-minute slot starts. Closed Saturdays.
 - A slot is bookable only if the job's `durationMinutes` finishes by 6:00 PM — so an 8-hour job has no slots, and a 90-minute job's last start is 4:30 PM.
-- Past dates, today's slots sooner than 90 minutes from now, Sundays, dates more than 120 days out, and blocked dates show disabled with a reason.
+- Past dates, today's slots sooner than 90 minutes from now, Saturdays, dates more than 120 days out, and blocked dates show disabled with a reason.
 - **Block a date:** add it to `BLOCKED_DATES=2026-07-04,2026-12-25`, or edit `bookingConfig.blockedDates`; partial-day blocks via `bookingConfig.blockedRanges`.
 - Double-booking is prevented by re-checking `listBookings()` at confirm time (409 returned with the conflict info).
 

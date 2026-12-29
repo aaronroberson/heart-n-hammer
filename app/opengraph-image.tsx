@@ -190,7 +190,7 @@ export default async function OpengraphImage() {
               fontSize: 20,
             }}
           >
-            Mon–Sat · 10 AM–6 PM Pacific
+            Sun–Fri · 10 AM–6 PM Pacific
           </div>
           <div
             style={{

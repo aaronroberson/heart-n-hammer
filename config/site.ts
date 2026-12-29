@@ -32,8 +32,8 @@ export const site = {
     display: "10:00 AM – 6:00 PM",
     opens: "10:00",
     closes: "18:00",
-    days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-    daysShort: "Mon–Sat",
+    days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    daysShort: "Sun–Fri",
   },
   serviceArea: {
     primary: "Portland, Oregon",
@@ -92,7 +92,7 @@ export const bookingConfig = {
   minJobMinutes: 60,
   maxJobMinutes: 300,
   minNoticeMinutes: 90, // cannot book a slot starting sooner than this
-  workingDays: [1, 2, 3, 4, 5, 6] as number[], // Mon–Sat
+  workingDays: [0, 1, 2, 3, 4, 5] as number[], // Sun–Fri (closed Saturdays)
   defaultJobMinutes: 60,
   // Dates (YYYY-MM-DD, Pacific) with no availability. Edit freely.
   blockedDates: [] as string[],

@@ -931,7 +931,7 @@ export const generalFaqs: ServiceFaq[] = [
   },
   {
     q: "What are your hours?",
-    a: "Monday to Saturday, 10 AM to 6 PM Pacific. You can book a visit online in 30-minute slots that fit inside those hours.",
+    a: "Sunday to Friday, 10 AM to 6 PM Pacific. You can book a visit online in 30-minute slots that fit inside those hours.",
   },
   {
     q: "What if the job turns out bigger than described?",

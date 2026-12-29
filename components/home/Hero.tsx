@@ -150,7 +150,7 @@ export function Hero() {
           </span>
           <span className="inline-flex items-center gap-2">
             <Icon name="clock" size={17} className="text-ember" />
-            Mon–Sat · 10 AM–6 PM Pacific
+            Sun–Fri · 10 AM–6 PM Pacific
           </span>
           <span className="inline-flex items-center gap-2">
             <Icon name="heart" size={17} className="text-ember" />

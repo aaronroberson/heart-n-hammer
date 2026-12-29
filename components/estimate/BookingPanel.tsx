@@ -83,7 +83,7 @@ function reasonText(reason: MonthAvailabilityDay["reason"]): string {
     case "blocked":
       return "Fully booked on this date"
     case "closed":
-      return "Closed Sundays"
+      return "Closed Saturdays"
     case "full":
       return "This day is booked up"
     default:
@@ -484,7 +484,7 @@ export function BookingPanel({ quote, email, initialBooking = null, initialDeliv
 
       <p className="mt-2.5 text-[0.85rem] leading-relaxed text-mist/60">
         This visit is blocked for {durationLabel(quote.durationMinutes)} ({quote.durationMinutes} min). All times
-        Pacific, Mon–Sat 10 AM–6 PM.
+        Pacific, Sun–Fri 10 AM–6 PM.
       </p>
 
       {/* Month navigation */}
@@ -607,7 +607,7 @@ export function BookingPanel({ quote, email, initialBooking = null, initialDeliv
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full border border-mist/30" />
           Today
         </span>
-        <span className="ml-auto">Sundays closed</span>
+        <span className="ml-auto">Saturdays closed</span>
       </div>
 
       {conflictNotice ? (
