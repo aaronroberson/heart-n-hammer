@@ -83,7 +83,7 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 2. **Micro interactions** — magnetic buttons, underline wipes, icon morphs (accordion + → ×), focus glows on inputs, animated progress segments, hover lift with copper rim light, and spring-in Floating UI tooltips/popovers with arrows.
 3. **Floating UI everywhere a layer floats** — price tooltips (service rows, quote line items), time-slot popover in the calendar, service combobox with search, gallery info popovers, and the mobile nav dialog. All use `offset` + `flip` + `shift` + `arrow` (plus `size` where relevant).
 4. **Reduced motion** — `prefers-reduced-motion` disables Lenis smooth scrolling, the loader, custom cursor, pinned story, parallax, and CSS animations; Framer Motion falls back to opacity-only transitions or static layouts. Content is never hidden behind animation.
-5. **Custom cursor** — desktop fine-pointer only: a copper dot with a trailing ring that grows over interactive elements (native cursor is preserved for keyboard users and hidden only when the custom one is active).
+5. **Custom cursor** — desktop fine-pointer only: a copper heart-and-hammer hammer that follows the pointer, lifts over interactive elements, and swings in a quick strike with an impact ring on click (native cursor is preserved for keyboard users and reduced-motion users).
 
 ### Accessibility
 
