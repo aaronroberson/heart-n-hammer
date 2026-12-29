@@ -1,0 +1,481 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Heart & Hammer — Design tokens
+   Palette: Douglas Fir, Cascadia Teal, Willamette Midnight, Forged Ember,
+   Mist Off-White, Charcoal.
+   ========================================================================== */
+:root {
+  --fir: 11 61 46; /* #0B3D2E */
+  --fir-deep: 7 42 32; /* #072A20 */
+  --teal: 14 90 99; /* #0E5A63 */
+  --teal-deep: 9 63 70; /* #093F46 */
+  --midnight: 10 31 60; /* #0A1F3C */
+  --ink: 18 22 20; /* #121614 */
+  --ink-soft: 26 32 29; /* #1A201D */
+  --ember: 226 103 43; /* #E2672B */
+  --ember-bright: 242 134 75; /* #F2864B */
+  --ember-deep: 184 74 24; /* #B84A18 */
+  --mist: 244 241 234; /* #F4F1EA */
+  --mist-dim: 230 225 214; /* #E6E1D6 */
+  --stone: 176 170 158; /* #B0AA9E — muted text on dark (AA) */
+  --stone-dark: 82 88 83; /* #525853 — muted text on light (AA) */
+
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --section-y: clamp(5rem, 10vw, 9.5rem);
+  --gutter: clamp(1.25rem, 5vw, 4.5rem);
+  --nav-h: 76px;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: calc(var(--nav-h) + 16px);
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-ink text-mist font-sans antialiased;
+    min-height: 100vh;
+    overflow-x: clip;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-display text-mist;
+    font-weight: 560;
+    font-variation-settings: "SOFT" 20, "WONK" 0;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: rgb(var(--ember));
+    color: rgb(var(--ink));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--ember));
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: rgb(var(--ember-bright));
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  img,
+  svg,
+  video {
+    display: block;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(var(--stone-dark) / 0.75);
+  }
+
+  /* Lenis recommended styles */
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+  .lenis.lenis-stopped {
+    overflow: clip;
+  }
+}
+
+@layer components {
+  .container-x {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .container-narrow {
+    width: 100%;
+    max-width: 980px;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .section-y {
+    padding-block: var(--section-y);
+  }
+
+  .eyebrow {
+    @apply font-sans text-eyebrow uppercase;
+    font-weight: 650;
+    color: rgb(var(--ember));
+  }
+  .eyebrow-dark {
+    color: rgb(var(--ember-deep));
+  }
+
+  .lead {
+    @apply text-body-lg;
+    color: rgb(var(--mist) / 0.78);
+  }
+  .lead-dark {
+    color: rgb(var(--stone-dark));
+  }
+
+  /* Copper rim light + hover lift used on dark surfaces */
+  .rim-card {
+    position: relative;
+    isolation: isolate;
+    transition:
+      transform 0.5s var(--ease-expo),
+      background-color 0.5s var(--ease-expo);
+  }
+  .rim-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      140deg,
+      rgb(var(--ember) / 0.85),
+      rgb(var(--ember) / 0.15) 38%,
+      rgb(255 255 255 / 0.06) 70%,
+      rgb(var(--teal) / 0.5)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.5s var(--ease-expo);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .rim-card:hover::before,
+  .rim-card:focus-within::before {
+    opacity: 1;
+  }
+  .rim-card:hover,
+  .rim-card:focus-within {
+    transform: translateY(-4px);
+  }
+
+  /* Animated underline wipe */
+  .link-wipe {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    transition: background-size 0.45s var(--ease-expo);
+    padding-bottom: 2px;
+  }
+  .link-wipe:hover,
+  .link-wipe:focus-visible,
+  .link-wipe[aria-current="page"] {
+    background-size: 100% 1px;
+  }
+
+  .hairline {
+    height: 1px;
+    background: linear-gradient(90deg, rgb(var(--ember) / 0.55), rgb(var(--mist) / 0.12) 45%, transparent);
+  }
+  .hairline-dark {
+    background: linear-gradient(90deg, rgb(var(--ember-deep) / 0.65), rgb(var(--ink) / 0.14) 45%, transparent);
+  }
+
+  .field {
+    @apply w-full rounded-soft border bg-white/70 px-4 py-3 text-[0.97rem] text-ink outline-none transition-all duration-300;
+    border-color: rgb(var(--ink) / 0.16);
+  }
+  .field:hover {
+    border-color: rgb(var(--ink) / 0.32);
+  }
+  .field:focus {
+    border-color: rgb(var(--ember-deep));
+    box-shadow:
+      0 0 0 4px rgb(var(--ember) / 0.18),
+      0 0 24px -6px rgb(var(--ember) / 0.35);
+    background: #fff;
+  }
+  .field-dark {
+    @apply w-full rounded-soft border px-4 py-3 text-[0.97rem] text-mist outline-none transition-all duration-300;
+    background: rgb(255 255 255 / 0.04);
+    border-color: rgb(var(--mist) / 0.16);
+  }
+  .field-dark:hover {
+    border-color: rgb(var(--mist) / 0.3);
+  }
+  .field-dark:focus {
+    border-color: rgb(var(--ember-bright));
+    box-shadow:
+      0 0 0 4px rgb(var(--ember) / 0.2),
+      0 0 28px -6px rgb(var(--ember) / 0.45);
+    background: rgb(255 255 255 / 0.07);
+  }
+  .field-error {
+    border-color: rgb(248 113 113) !important;
+  }
+
+  /* Grain overlay (subtle film texture) */
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+  .grain-fixed::after {
+    position: fixed;
+    z-index: 70;
+    opacity: 0.045;
+  }
+
+  .mask-fade-r {
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .deco-lines {
+    background-image:
+      linear-gradient(rgb(var(--mist) / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--mist) / 0.045) 1px, transparent 1px);
+    background-size: 96px 96px;
+  }
+  .deco-lines-dark {
+    background-image:
+      linear-gradient(rgb(var(--ink) / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--ink) / 0.05) 1px, transparent 1px);
+    background-size: 96px 96px;
+  }
+
+  .skip-link {
+    @apply fixed left-4 top-4 z-[200] -translate-y-24 rounded-pill bg-ember px-5 py-3 text-sm font-semibold text-ink transition-transform duration-200;
+  }
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  .text-shadow-none {
+    text-shadow: none;
+  }
+  .balance {
+    text-wrap: balance;
+  }
+  .pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* ==========================================================================
+   Custom cursor — only on fine pointers, and only once the JS cursor is live
+   ========================================================================== */
+@media (pointer: fine) {
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
+    cursor: none !important;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion: swap animations for simple fades / static states
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Scrollbar */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--ink));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--fir));
+    border-radius: 999px;
+    border: 2px solid rgb(var(--ink));
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--ember));
+  }
+}
+
+/* ==========================================================================
+   Buttons & chips (component classes live here so markup stays readable)
+   ========================================================================== */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-pill px-6 py-3.5 text-[0.92rem] font-semibold leading-none;
+    letter-spacing: -0.005em;
+    transition:
+      transform 0.4s var(--ease-expo),
+      background-color 0.3s ease,
+      color 0.3s ease,
+      border-color 0.3s ease,
+      box-shadow 0.4s var(--ease-expo);
+    will-change: transform;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn-ember {
+    background: rgb(var(--ember));
+    color: rgb(var(--ink));
+    box-shadow: 0 12px 32px -14px rgb(var(--ember) / 0.7);
+  }
+  .btn-ember:hover {
+    background: rgb(var(--ember-bright));
+    transform: translateY(-2px);
+    box-shadow: 0 18px 44px -14px rgb(var(--ember) / 0.78);
+  }
+  .btn-ghost {
+    border: 1px solid rgb(var(--mist) / 0.25);
+    color: rgb(var(--mist));
+    background: rgb(255 255 255 / 0.04);
+  }
+  .btn-ghost:hover {
+    border-color: rgb(var(--ember));
+    color: rgb(var(--ember-bright));
+    transform: translateY(-2px);
+  }
+  .btn-dark {
+    background: rgb(var(--ink));
+    color: rgb(var(--mist));
+  }
+  .btn-dark:hover {
+    background: rgb(var(--fir));
+    transform: translateY(-2px);
+  }
+  .btn-outline-dark {
+    border: 1px solid rgb(var(--ink) / 0.22);
+    color: rgb(var(--ink));
+  }
+  .btn-outline-dark:hover {
+    border-color: rgb(var(--ember-deep));
+    color: rgb(var(--ember-deep));
+    transform: translateY(-2px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .btn-lg {
+    padding: 1.05rem 1.85rem;
+    font-size: 1rem;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-[0.72rem] font-semibold leading-none;
+    letter-spacing: 0.02em;
+  }
+  .chip-dark {
+    background: rgb(255 255 255 / 0.06);
+    border: 1px solid rgb(var(--mist) / 0.15);
+    color: rgb(var(--mist) / 0.9);
+  }
+  .chip-light {
+    background: rgb(var(--ink) / 0.05);
+    border: 1px solid rgb(var(--ink) / 0.12);
+    color: rgb(var(--ink) / 0.85);
+  }
+  .chip-ember {
+    background: rgb(var(--ember) / 0.14);
+    border: 1px solid rgb(var(--ember) / 0.45);
+    color: rgb(var(--ember-bright));
+  }
+  .chip-ember-dark {
+    background: rgb(var(--ember) / 0.12);
+    border: 1px solid rgb(var(--ember-deep) / 0.4);
+    color: rgb(var(--ember-deep));
+  }
+
+  .card-dark {
+    @apply relative rounded-card border p-6;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.02));
+    border-color: rgb(var(--mist) / 0.1);
+  }
+  .card-light {
+    @apply relative rounded-card border p-6;
+    background: #fbf9f4;
+    border-color: rgb(var(--ink) / 0.1);
+  }
+
+  .section-dark {
+    @apply relative overflow-hidden bg-ink text-mist;
+  }
+  .section-light {
+    @apply relative overflow-hidden bg-mist text-ink;
+  }
+  .section-light h1,
+  .section-light h2,
+  .section-light h3,
+  .section-light h4,
+  .section-light h5,
+  .section-light h6 {
+    color: rgb(var(--ink));
+  }
+
+  .glow-ember {
+    background: radial-gradient(closest-side, rgb(var(--ember) / 0.22), transparent 72%);
+  }
+  .glow-teal {
+    background: radial-gradient(closest-side, rgb(var(--teal) / 0.35), transparent 72%);
+  }
+}

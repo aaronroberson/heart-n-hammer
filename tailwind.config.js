@@ -1,0 +1,98 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./config/**/*.{ts,tsx}", "./data/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        fir: "rgb(var(--fir) / <alpha-value>)",
+        "fir-deep": "rgb(var(--fir-deep) / <alpha-value>)",
+        teal: "rgb(var(--teal) / <alpha-value>)",
+        "teal-deep": "rgb(var(--teal-deep) / <alpha-value>)",
+        midnight: "rgb(var(--midnight) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        "ink-soft": "rgb(var(--ink-soft) / <alpha-value>)",
+        ember: "rgb(var(--ember) / <alpha-value>)",
+        "ember-bright": "rgb(var(--ember-bright) / <alpha-value>)",
+        "ember-deep": "rgb(var(--ember-deep) / <alpha-value>)",
+        mist: "rgb(var(--mist) / <alpha-value>)",
+        "mist-dim": "rgb(var(--mist-dim) / <alpha-value>)",
+        stone: "rgb(var(--stone) / <alpha-value>)",
+        "stone-dark": "rgb(var(--stone-dark) / <alpha-value>)",
+      },
+      fontFamily: {
+        display: ["var(--font-display)", "Fraunces", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "Inter", "system-ui", "sans-serif"],
+      },
+      fontSize: {
+        display: ["clamp(2.9rem, 8.4vw, 8.25rem)", { lineHeight: "0.9", letterSpacing: "-0.04em" }],
+        "display-lg": ["clamp(2.35rem, 5.8vw, 5.4rem)", { lineHeight: "0.94", letterSpacing: "-0.035em" }],
+        "display-md": ["clamp(1.9rem, 3.9vw, 3.6rem)", { lineHeight: "1.0", letterSpacing: "-0.03em" }],
+        "display-sm": ["clamp(1.4rem, 2.2vw, 2.05rem)", { lineHeight: "1.08", letterSpacing: "-0.02em" }],
+        eyebrow: ["0.72rem", { lineHeight: "1", letterSpacing: "0.2em" }],
+        "body-lg": ["clamp(1.05rem, 1.2vw, 1.22rem)", { lineHeight: "1.62" }],
+        body: ["1rem", { lineHeight: "1.65" }],
+        small: ["0.875rem", { lineHeight: "1.5" }],
+        micro: ["0.75rem", { lineHeight: "1.4" }],
+        numeral: ["clamp(4.5rem, 15vw, 14rem)", { lineHeight: "0.78", letterSpacing: "-0.06em" }],
+      },
+      opacity: {
+        6: "0.06",
+        8: "0.08",
+        12: "0.12",
+        15: "0.15",
+        18: "0.18",
+        22: "0.22",
+        35: "0.35",
+        45: "0.45",
+        55: "0.55",
+        65: "0.65",
+        85: "0.85",
+        92: "0.92",
+      },
+      borderRadius: {
+        pill: "999px",
+        card: "1.5rem",
+        arch: "999px 999px 14px 14px",
+        soft: "0.75rem",
+      },
+      boxShadow: {
+        glow: "0 0 60px -12px rgb(var(--ember) / 0.45)",
+        "glow-sm": "0 0 24px -6px rgb(var(--ember) / 0.5)",
+        lift: "0 24px 60px -24px rgb(0 0 0 / 0.55)",
+        inset: "inset 0 1px 0 0 rgb(255 255 255 / 0.08)",
+      },
+      transitionTimingFunction: {
+        expo: "cubic-bezier(0.16, 1, 0.3, 1)",
+        "out-quint": "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
+      keyframes: {
+        "slow-zoom": {
+          "0%": { transform: "scale(1.04)" },
+          "100%": { transform: "scale(1.14)" },
+        },
+        "pulse-ring": {
+          "0%": { transform: "scale(0.6)", opacity: "0.7" },
+          "100%": { transform: "scale(1.8)", opacity: "0" },
+        },
+        shimmer: {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(200%)" },
+        },
+        "heart-beat": {
+          "0%, 100%": { transform: "scale(1)" },
+          "14%": { transform: "scale(1.12)" },
+          "28%": { transform: "scale(1)" },
+          "42%": { transform: "scale(1.08)" },
+          "56%": { transform: "scale(1)" },
+        },
+      },
+      animation: {
+        "slow-zoom": "slow-zoom 22s cubic-bezier(0.16, 1, 0.3, 1) forwards",
+        "pulse-ring": "pulse-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite",
+        shimmer: "shimmer 1.8s linear infinite",
+        "heart-beat": "heart-beat 2.4s ease-in-out infinite",
+      },
+    },
+  },
+  plugins: [],
+}
