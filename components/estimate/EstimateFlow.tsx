@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { Icon } from "@/components/brand/Icons"
 import { LogoMark } from "@/components/brand/Logo"
@@ -25,6 +25,7 @@ import {
   type Urgency,
 } from "@/lib/schemas"
 import { track } from "@/lib/analytics"
+import { suggestServices } from "@/lib/service-match"
 import { clamp, cn, formatUsd } from "@/lib/utils"
 
 /* -------------------------------------------------------------------------- */
@@ -275,6 +276,12 @@ export function EstimateFlow({
   const service = slug ? servicesBySlug[slug] ?? null : null
   const row = slug ? priceRow(slug) : null
   const unit: UnitSpec | null = row?.unit ?? null
+
+  const plainQuery = description.trim()
+  const plainMatches = useMemo(() => {
+    if (plainQuery.length < 3) return []
+    return suggestServices(plainQuery, 3)
+  }, [plainQuery])
 
   /* ------------------------------ boot / params ----------------------------- */
 
@@ -637,11 +644,121 @@ export function EstimateFlow({
                       <p className="font-display text-[1.35rem] font-medium leading-tight tracking-[-0.02em] text-mist">
                         What needs fixing?
                       </p>
-                      <p className="mt-1.5 text-[0.88rem] text-mist/55">
-                        Search all 17 services, or pick one of the jobs Portlanders book most.
+                      <p className="mt-1.5 max-w-xl text-[0.88rem] leading-relaxed text-mist/55">
+                        Describe it in plain English — we&apos;ll match the service and set sensible defaults. You can
+                        fine-tune everything on the next step.
                       </p>
 
                       <div className="mt-5">
+                        <div className="flex items-baseline justify-between gap-4">
+                          <label htmlFor="estimate-plain" className="text-[0.92rem] font-semibold text-mist">
+                            Describe the problem
+                          </label>
+                          <span className="text-[0.72rem] tabular-nums text-mist/40">{description.length}/600</span>
+                        </div>
+                        <textarea
+                          id="estimate-plain"
+                          value={description}
+                          onChange={(e) => setDescription(e.target.value.slice(0, 600))}
+                          rows={3}
+                          maxLength={600}
+                          placeholder="e.g. My kitchen faucet is dripping and the toilet keeps running…"
+                          aria-describedby="estimate-plain-help"
+                          className="field-dark mt-2 resize-none"
+                        />
+                        <p id="estimate-plain-help" className="mt-2 text-[0.8rem] leading-relaxed text-mist/50">
+                          A dripping pipe, a door that sticks, a wall that needs patching — say it however you&apos;d
+                          tell a friend.
+                        </p>
+
+                        {plainMatches.length > 0 ? (
+                          <div className="mt-4" aria-live="polite">
+                            <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-ember">
+                              We think it&apos;s
+                            </p>
+                            <div className="mt-2.5 grid gap-2.5">
+                              {plainMatches.map((match, i) => {
+                                const matched = match.service
+                                const best = i === 0
+                                return (
+                                  <button
+                                    key={matched.slug}
+                                    type="button"
+                                    onClick={() => selectService(matched.slug)}
+                                    className={cn(
+                                      "group flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-all duration-300",
+                                      best
+                                        ? "border-ember/60 bg-ember/[0.08] hover:border-ember hover:bg-ember/[0.12]"
+                                        : "border-mist/12 bg-mist/[0.03] hover:border-ember/45 hover:bg-ember/[0.06]",
+                                    )}
+                                  >
+                                    <span className="flex min-w-0 items-center gap-3.5">
+                                      <span
+                                        className={cn(
+                                          "grid h-10 w-10 shrink-0 place-items-center rounded-full border",
+                                          best
+                                            ? "border-ember/40 bg-ember/15 text-ember-bright"
+                                            : "border-mist/12 bg-ink/50 text-ember",
+                                        )}
+                                      >
+                                        <Icon name={matched.icon} size={18} />
+                                      </span>
+                                      <span className="min-w-0">
+                                        <span className="flex flex-wrap items-center gap-2">
+                                          {best ? <span className="chip chip-ember">Best match</span> : null}
+                                          <span
+                                            className={cn(
+                                              "text-[0.95rem] font-semibold",
+                                              best ? "text-ember-bright" : "text-mist group-hover:text-ember-bright",
+                                            )}
+                                          >
+                                            {matched.name}
+                                          </span>
+                                        </span>
+                                        <span className="mt-1 block text-[0.78rem] leading-relaxed text-mist/55">
+                                          {matched.cardBenefit}
+                                        </span>
+                                      </span>
+                                    </span>
+                                    <span className="flex shrink-0 items-center gap-2 text-[0.78rem] font-semibold tabular-nums text-mist/60">
+                                      from {tierFromPrice(matched.slug)}
+                                      <Icon
+                                        name="arrow-right"
+                                        size={15}
+                                        className="text-mist/35 transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-ember"
+                                      />
+                                    </span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            <p className="mt-2.5 text-[0.78rem] text-mist/45">
+                              Pick one to see the details — or choose a different service below.
+                            </p>
+                          </div>
+                        ) : plainQuery.length >= 6 ? (
+                          <div
+                            role="status"
+                            className="mt-4 flex items-start gap-2.5 rounded-2xl border border-mist/12 bg-mist/[0.03] p-3.5 text-[0.82rem] leading-relaxed text-mist/60"
+                          >
+                            <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-ember" />
+                            <span>
+                              We couldn&apos;t match that to one service yet. Try naming the part — gutter, faucet,
+                              drywall, door — or pick one yourself below.
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-7 flex items-center gap-3">
+                        <span aria-hidden="true" className="h-px flex-1 bg-mist/10" />
+                        <span className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-mist/40">
+                          Or pick it yourself
+                        </span>
+                        <span aria-hidden="true" className="h-px flex-1 bg-mist/10" />
+                      </div>
+
+                      <div className="mt-4">
                         <ServiceCombobox value={slug} onSelect={selectService} />
                       </div>
 

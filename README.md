@@ -111,8 +111,8 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 
 ### Estimate flow details
 
-- **Step 1 — Scope:** searchable Floating UI combobox grouping 17 services by category, plus popular-job shortcuts.
-- **Step 2 — Details:** quantity stepper with unit hints, radio cards for materials / condition / access / urgency, optional description (600 chars), optional photo resized client-side on a canvas to ≤ ~2 MB JPEG and sent with the lead + owner email.
+- **Step 1 — Scope:** plain-English description field matched deterministically against all 17 services (`lib/service-match.ts`) with ranked suggestions, plus a centred Floating UI service dialog (search by name or symptom, grouped by category, focus-trapped) and popular-job shortcuts. Picking a match carries the description forward and prefills sensible defaults.
+- **Step 2 — Details:** quantity stepper with unit hints, radio cards for materials / condition / access / urgency, optional description (600 chars, prefilled from the plain-English field), optional photo resized client-side on a canvas to ≤ ~2 MB JPEG and sent with the lead + owner email.
 - **Step 3 — Email gate:** validated email (required), optional name/phone, required consent checkbox, hidden `honeypot` field. Submission is validated again with the shared Zod schema and posted to `POST /api/quote`.
 - **Step 4 — Quote reveal:** mask-and-lift count-up total, savings chip, struck Oregon median bar vs. scaled Heart & Hammer bar, tooltipped line items (labor, materials, trip/minimum), rationale bullets, disclaimers, delivery status.
   - If e-mail delivery fails or Resend isn't configured, the quote is still saved and the UI says **"We saved your quote."** with a **Retry sending email** button (`POST /api/quote/[reference]`).
