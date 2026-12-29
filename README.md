@@ -77,7 +77,7 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 
 1. **Four macro animations**
    - **Hero reveal** — split-word mask lift over a slow-zooming, parallaxing background photo, with a heart+hammer mark that pulses like a heartbeat.
-   - **Pinned scroll story** — "Problem → Fix → Done" sticky panel on desktop that swaps copy and photography as you scroll (stacked fallback on mobile / reduced motion).
+   - **Pinned scroll story** — "Problem → Fix → Done" sticky panel on desktop: the heading builds word-by-word, the right-hand frame cross-fades with parallax through before → during → after photos, and the Start → Done slider tracks scroll progress (stacked fallback on mobile / reduced motion).
    - **Before/after gallery reveal** — draggable comparison sliders with a copper heart-and-hammer handle, plus a scroll-snap rail with per-card parallax.
    - **Quote count-up** — the estimate price rises out of a mask while counting up, then the savings chip springs in and the comparison bars scale.
 2. **Micro interactions** — magnetic buttons, underline wipes, icon morphs (accordion + → ×), focus glows on inputs, animated progress segments, hover lift with copper rim light, and spring-in Floating UI tooltips/popovers with arrows.
