@@ -82,8 +82,8 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
    - **Quote count-up** — the estimate price rises out of a mask while counting up, then the savings chip springs in and the comparison bars scale.
 2. **Micro interactions** — magnetic buttons, underline wipes, icon morphs (accordion + → ×), focus glows on inputs, animated progress segments, hover lift with copper rim light, and spring-in Floating UI tooltips/popovers with arrows.
 3. **Floating UI everywhere a layer floats** — price tooltips (service rows, quote line items), time-slot popover in the calendar, service combobox with search, gallery info popovers, and the mobile nav dialog. All use `offset` + `flip` + `shift` + `arrow` (plus `size` where relevant).
-4. **Reduced motion** — `prefers-reduced-motion` disables Lenis smooth scrolling, the loader, custom cursor, pinned story, parallax, and CSS animations; Framer Motion falls back to opacity-only transitions or static layouts. Content is never hidden behind animation.
-5. **Custom cursor** — desktop fine-pointer only: a copper heart-and-hammer hammer that follows the pointer, lifts over interactive elements, and swings in a quick strike with an impact ring on click (native cursor is preserved for keyboard users and reduced-motion users).
+4. **Reduced motion** — `prefers-reduced-motion` disables Lenis smooth scrolling, the loader, pointer ripples, pinned story, parallax, and CSS animations; Framer Motion falls back to opacity-only transitions or static layouts. Content is never hidden behind animation.
+5. **Native cursor with click micro-feedback** — the OS cursor is left alone. On fine pointers, clicking an interactive element emits a quiet copper ripple at the press point (~450 ms), disabled for reduced-motion users.
 
 ### Accessibility
 
@@ -101,7 +101,7 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 | `/` | Hero (split-text reveal, slow zoom, parallax), trust strip with count-up stats, 8 featured services (seasonal badges, Floating UI price tooltips), pinned "Problem → Fix → Done" story, calculator teaser with animated sample bars, gallery preview, testimonials, about teaser, final CTA |
 | `/services` | 6 categories, all 17 services, category anchor chips, FAQ accordion, catalog + FAQ JSON-LD |
 | `/services/[slug]` | 17 statically generated landing pages: scope, what's included, typical jobs, Portland pricing snapshot, service FAQs, related services, Service + FAQ + Breadcrumb JSON-LD, CTA straight into `/estimate?service=<slug>` |
-| `/estimate` | Full 4-step flow: service combobox → job details (quantity, materials, condition, access, urgency, description, optional photo) → email gate → quote reveal + booking calendar. Deep links: `?service=<slug>` prefills, `?ref=HH-XXXXXX` reloads a saved quote and jumps to booking (used by the link in customer emails) |
+| `/estimate` | Full 4-step flow with a sticky **Live estimate / Why Heart & Hammer** sidebar at ≥1200px: scope (multi-select matched services + combobox) → per-service job details → email gate → combined quote reveal + booking calendar. Deep links: `?service=<slug>` prefills, `?ref=HH-XXXXXX` reloads a saved quote and jumps to booking (used by the link in customer emails) |
 | `/gallery` | 12 before/after projects, category pills with animated indicator, draggable comparison sliders, Floating UI details popovers, fullscreen lightbox (keyboard, swipe, Esc, arrows), horizontal scroll-snap rail with parallax |
 | `/about` | Aaron's story, four values, four-step process, service-area neighborhoods, credentials |
 | `/contact` | Validated contact form (Zod), honeypot, success state, direct phone/email cards, `?service=<slug>` prefill |
@@ -111,10 +111,11 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 
 ### Estimate flow details
 
-- **Step 1 — Scope:** plain-English description field matched deterministically against all 17 services (`lib/service-match.ts`) with ranked suggestions, plus a centred Floating UI service dialog (search by name or symptom, grouped by category, focus-trapped) and popular-job shortcuts. Picking a match carries the description forward and prefills sensible defaults.
-- **Step 2 — Details:** quantity stepper with unit hints, radio cards for materials / condition / access / urgency, optional description (600 chars, prefilled from the plain-English field), optional photo resized client-side on a canvas to ≤ ~2 MB JPEG and sent with the lead + owner email.
-- **Step 3 — Email gate:** validated email (required), optional name/phone, required consent checkbox, hidden `honeypot` field. Submission is validated again with the shared Zod schema and posted to `POST /api/quote`.
-- **Step 4 — Quote reveal:** mask-and-lift count-up total, savings chip, struck Oregon median bar vs. scaled Heart & Hammer bar, tooltipped line items (labor, materials, trip/minimum), rationale bullets, disclaimers, delivery status.
+- **Step 1 — Scope (multi-select):** plain-English description field matched deterministically against all 17 services (`lib/service-match.ts`). Every matched service is added at once as a toggleable "Included" card; services can also be added/removed from the centred Floating UI service dialog (search by name or symptom, grouped by category, focus-trapped) or the popular-job shortcuts. A "In this estimate · N services" summary lists removable chips with **one visit · one trip fee**, and the **Continue with N services** CTA advances to details. If nothing matches, the helper suggests naming the part.
+- **Step 2 — Details (per service, in sequence):** renders each selected service in order ("Service 1 of N", "Service 2 of N"…) with its own quantity stepper and unit hints, followed by shared radio cards for materials / condition / access / urgency, optional description (600 chars, prefilled from the plain-English field), and optional photo resized client-side on a canvas to ≤ ~2 MB JPEG and sent with the lead + owner email.
+- **Step 3 — Email gate:** summary of every service + quantity (combined Oregon median for multi-service jobs), validated email (required), optional name/phone, required consent checkbox, hidden `honeypot` field. Submission is validated again with the shared Zod schema (`items: [{service, quantity}]`; the legacy single `{service, quantity}` payload is still accepted) and posted to `POST /api/quote`.
+- **Step 4 — Quote reveal:** mask-and-lift count-up total, savings chip, struck Oregon median bar vs. scaled Heart & Hammer bar, a "Services in this visit" breakdown when multiple services are included, tooltipped line items (labor, materials, trip/minimum — one trip fee per visit), rationale bullets, disclaimers, delivery status.
+- **Live estimate sidebar (≥1200px):** sticky right-hand column showing matched/selected services with "from" prices, combined Oregon median and Heart & Hammer starting total, plus trust points (20–30% below median, itemized, no account, Sun–Fri hours, locally owned). Updates live as the description changes and hides on the quote reveal screen.
   - If e-mail delivery fails or Resend isn't configured, the quote is still saved and the UI says **"We saved your quote."** with a **Retry sending email** button (`POST /api/quote/[reference]`).
 - **Booking panel:** calendar loads one month at a time from `GET /api/availability?month=YYYY-MM&minutes=N`; available days open a Floating UI slot popover listing bookable start–end ranges. Confirming posts to `POST /api/book`, which rejects double-bookings and returns a friendly conflict message (the calendar refreshes). Success shows a restrained confirmation with date, time, references, and `.ics` note.
 
@@ -130,8 +131,9 @@ All benchmarks live in [`data/pricing.json`](data/pricing.json) with a typed `Pr
 2. **Oregon median** for the same scope — quantity-scaled benchmark plus condition, access, and urgency multipliers minus customer-supplied materials, floored at \$80 and rounded to \$5.
 3. **Discount `d`** from complexity: simpler jobs land near **0.30**, larger/complex jobs near **0.20** — always inside `[0.20, 0.30]`, enforced again by `assertDiscountBand`.
 4. **Heart & Hammer price** = `round(median × (1 − d))`, clamped to `[ceil(median×0.7), floor(median×0.8)]`.
-5. **Line items** (labor, materials, trip/minimum fee) are allocated so they sum **exactly** to the price.
-6. **Duration** (for booking) = billable hours rounded up to 30 minutes, clamped 60–300 minutes.
+5. **Multi-service jobs:** each service is priced independently into `quote.items[]` within its own `[0.20, 0.30]` band; totals sum prices/medians/hours, and **one** trip fee is charged for the visit (labor absorbs the difference). `service`/`inputs`/`scopeNote` retain the first service for backward compatibility with stored leads.
+6. **Line items** (labor, materials, trip/minimum fee) are allocated so they sum **exactly** to the price.
+7. **Duration** (for booking) = combined billable hours rounded up to 30 minutes, clamped 30–300 minutes, so a multi-service visit books one contiguous slot.
 
 Disclaimers are generated with the engine; the first is always: *"This is an estimate. Final price is confirmed after review."*
 
@@ -168,7 +170,7 @@ Behavior when keys are missing or Resend errors: each message is retried with sh
 Defined in `config/site.ts` → `bookingConfig` and enforced in `lib/booking.ts`:
 
 - **Sun–Fri, 10:00 AM–6:00 PM Pacific** (`America/Los_Angeles`), 30-minute slot starts. Closed Saturdays.
-- A slot is bookable only if the job's `durationMinutes` finishes by 6:00 PM — so an 8-hour job has no slots, and a 90-minute job's last start is 4:30 PM.
+- A slot is bookable only if the job's `durationMinutes` (30–300 min, rounded up to 30) finishes by 6:00 PM — a 90-minute job's last start is 4:30 PM, and the 300-minute maximum's last start is 1:00 PM.
 - Past dates, today's slots sooner than 90 minutes from now, Saturdays, dates more than 120 days out, and blocked dates show disabled with a reason.
 - **Block a date:** add it to `BLOCKED_DATES=2026-07-04,2026-12-25`, or edit `bookingConfig.blockedDates`; partial-day blocks via `bookingConfig.blockedRanges`.
 - Double-booking is prevented by re-checking `listBookings()` at confirm time (409 returned with the conflict info).
