@@ -7,7 +7,7 @@ import type { BookingInfo, ContactInfo } from "@/lib/store"
 import { logOutbox } from "@/lib/store"
 import type { ContactFormData } from "@/lib/schemas"
 import { formatDateLong, formatDateShort, timeLabel, timeToMinutes } from "@/lib/time"
-import { formatUsd } from "@/lib/utils"
+import { formatUsd, quoteServiceLabel } from "@/lib/utils"
 
 /* -------------------------------------------------------------------------- */
 /* Transport                                                                   */
@@ -207,6 +207,28 @@ function kv(label: string, value: string): string {
   </tr>`
 }
 
+function isMultiService(quote: QuoteResult): boolean {
+  return Array.isArray(quote.items) && quote.items.length > 1
+}
+
+function servicesTable(quote: QuoteResult): string {
+  if (!isMultiService(quote)) return ""
+  const rows = quote.items
+    .map(
+      (item) => `<tr>
+      <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.ink};">
+        <strong style="font-weight:700;">${escapeHtml(item.service.name)}</strong><br />
+        <span style="font-size:12px;color:${C.stone};">${item.inputs.quantity.toLocaleString("en-US")} ${escapeHtml(item.inputs.unitLabel)} · ~${item.hours} hrs on site · Oregon median ${formatUsd(item.oregon.median)}</span><br />
+        <span style="font-size:12px;color:${C.stone};">${escapeHtml(item.scopeNote)}</span>
+      </td>
+      <td align="right" style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:15px;font-weight:700;color:${C.ink};white-space:nowrap;vertical-align:top;">${formatUsd(item.price)}</td>
+    </tr>`,
+    )
+    .join("")
+  return `<h2 style="margin:6px 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">Services in this visit</h2>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 18px 0;">${rows}</table>`
+}
+
 function quoteTable(quote: QuoteResult): string {
   const rows = quote.lineItems
     .map(
@@ -252,9 +274,21 @@ function detailsList(quote: QuoteResult): string {
     "we-supply": "We supply materials",
     "customer-supplied": "Customer supplies materials",
   }
+  const serviceRows = isMultiService(quote)
+    ? quote.items
+        .map((item) =>
+          kv(
+            item.service.name,
+            `${item.inputs.quantity.toLocaleString("en-US")} ${escapeHtml(item.inputs.unitLabel)} · ~${item.hours} hrs on site`,
+          ),
+        )
+        .join("")
+    : `${kv("Service", escapeHtml(quote.service.name))}${kv(
+        "Scope",
+        `${inputs.quantity.toLocaleString("en-US")} ${escapeHtml(inputs.unitLabel)} · ~${quote.hours} hrs on site`,
+      )}`
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px 0;">
-    ${kv("Service", escapeHtml(quote.service.name))}
-    ${kv("Scope", `${inputs.quantity.toLocaleString("en-US")} ${escapeHtml(inputs.unitLabel)} · ~${quote.hours} hrs on site`)}
+    ${serviceRows}
     ${kv("Condition", escapeHtml(labels[inputs.condition] ?? inputs.condition))}
     ${kv("Access", escapeHtml(labels[inputs.access] ?? inputs.access))}
     ${kv("Timing", escapeHtml(labels[inputs.urgency] ?? inputs.urgency))}
@@ -284,19 +318,25 @@ function makeMessage(m: Omit<EmailMessage, "text"> & { text?: string }): EmailMe
 export function buildQuoteEmailCustomer(quote: QuoteResult, contact: ContactInfo): EmailMessage {
   const first = contact.name ? contact.name.split(" ")[0] : "there"
   const bookingLink = `${site.url}/estimate?ref=${quote.reference}#book`
+  const multi = isMultiService(quote)
   const html = emailShell({
     preheader: `Your Heart & Hammer estimate: ${formatUsd(quote.price.amount)} — ${quote.savings.percent}% below the Oregon median.`,
     kicker: `Estimate ${quote.reference}`,
     heading: `Here's your estimate, ${escapeHtml(first)}.`,
     body: `
-      <p style="margin:0 0 18px 0;">Thanks for telling us about your <strong style="color:${C.ink};">${escapeHtml(quote.service.name.toLowerCase())}</strong> project. Here's the transparent breakdown — no hidden fees, no pressure.</p>
+      <p style="margin:0 0 18px 0;">${
+        multi
+          ? `Thanks for telling us about your project. Here's the transparent breakdown for all ${quote.items.length} services in one visit — no hidden fees, no pressure.`
+          : `Thanks for telling us about your <strong style="color:${C.ink};">${escapeHtml(quote.service.name.toLowerCase())}</strong> project. Here's the transparent breakdown — no hidden fees, no pressure.`
+      }</p>
       ${priceBlock(quote)}
+      ${servicesTable(quote)}
       ${quoteTable(quote)}
       <h2 style="margin:6px 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">How we got there</h2>
       ${bullets(quote.rationale)}
       <h2 style="margin:6px 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">Your project</h2>
       ${detailsList(quote)}
-      <p style="margin:0 0 4px 0;font-size:14px;color:${C.inkSoft};">${escapeHtml(quote.scopeNote)}</p>
+      ${multi ? "" : `<p style="margin:0 0 4px 0;font-size:14px;color:${C.inkSoft};">${escapeHtml(quote.scopeNote)}</p>`}
       ${disclaimer()}
       ${button(bookingLink, "Book this service")}
       <p style="margin:8px 0 0 0;font-size:13px;color:${C.stone};">Your reference is <strong style="color:${C.ink};">${quote.reference}</strong>. Reply to this email or call ${escapeHtml(site.ownerPhone)} with questions — a real person answers.</p>
@@ -316,10 +356,12 @@ export function buildQuoteEmailOwner(
   opts: { photo?: EmailAttachment | null; source?: string } = {},
 ): EmailMessage {
   const name = contact.name || "No name given"
+  const label = quoteServiceLabel(quote)
+  const multi = isMultiService(quote)
   const html = emailShell({
-    preheader: `New lead: ${quote.service.name} for ${name} — ${formatUsd(quote.price.amount)} quote sent.`,
+    preheader: `New lead: ${label} for ${name} — ${formatUsd(quote.price.amount)} quote sent.`,
     kicker: `New quote lead · ${quote.reference}`,
-    heading: `${escapeHtml(quote.service.name)} — ${escapeHtml(name)}`,
+    heading: `${escapeHtml(label)} — ${escapeHtml(name)}`,
     body: `
       <h2 style="margin:0 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">Customer</h2>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">
@@ -330,10 +372,11 @@ export function buildQuoteEmailOwner(
         ${kv("Photo", opts.photo ? "Attached to this email" : "None provided")}
       </table>
       ${priceBlock(quote)}
+      ${servicesTable(quote)}
       ${quoteTable(quote)}
       <h2 style="margin:6px 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">Project details</h2>
       ${detailsList(quote)}
-      <p style="margin:0 0 8px 0;font-size:14px;color:${C.inkSoft};">${escapeHtml(quote.scopeNote)}</p>
+      ${multi ? "" : `<p style="margin:0 0 8px 0;font-size:14px;color:${C.inkSoft};">${escapeHtml(quote.scopeNote)}</p>`}
       <h2 style="margin:6px 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">Rationale sent to customer</h2>
       ${bullets(quote.rationale)}
       <p style="margin:0;font-size:12px;color:${C.stone};">Oregon median ${formatUsd(quote.oregon.median)} (range ${formatUsd(quote.oregon.low)}–${formatUsd(quote.oregon.high)}) · discount ${(quote.discountRate * 100).toFixed(1)}% · generated by ${quote.generatedBy} · ${quote.createdAt}</p>
@@ -342,7 +385,7 @@ export function buildQuoteEmailOwner(
   })
   return makeMessage({
     to: site.ownerEmail,
-    subject: `New lead: ${quote.service.name} — ${name} · ${formatUsd(quote.price.amount)} (${quote.reference})`,
+    subject: `New lead: ${label} — ${name} · ${formatUsd(quote.price.amount)} (${quote.reference})`,
     html,
     replyTo: contact.email,
     attachments: opts.photo ? [opts.photo] : undefined,
@@ -384,7 +427,7 @@ export function buildBookingEmailCustomer(
           <p style="margin:0 0 4px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${C.stone};font-weight:700;">Appointment</p>
           <p style="margin:0;font-family:${DISPLAY_STACK};font-size:26px;line-height:1.15;color:${C.ink};font-weight:700;">${escapeHtml(dateLong)}</p>
           <p style="margin:4px 0 0 0;font-size:16px;color:${C.inkSoft};">${escapeHtml(booking.startLabel)} – ${escapeHtml(booking.endLabel)} Pacific Time</p>
-          <p style="margin:10px 0 0 0;font-size:14px;color:${C.inkSoft};">${escapeHtml(quote.service.name)} · estimated ${formatUsd(quote.price.amount)} · about ${Math.round(quote.durationMinutes / 60 * 10) / 10} hrs on site</p>
+          <p style="margin:10px 0 0 0;font-size:14px;color:${C.inkSoft};">${escapeHtml(quoteServiceLabel(quote))} · estimated ${formatUsd(quote.price.amount)} · about ${Math.round(quote.durationMinutes / 60 * 10) / 10} hrs on site</p>
         </td></tr>
       </table>
       <h2 style="margin:6px 0 6px 0;font-family:${DISPLAY_STACK};font-size:19px;color:${C.ink};">What to expect</h2>
@@ -421,7 +464,7 @@ export function buildBookingEmailOwner(
     body: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;">
         ${kv("When", `${escapeHtml(formatDateLong(booking.date))}, ${escapeHtml(booking.startLabel)} – ${escapeHtml(booking.endLabel)} PT`)}
-        ${kv("Service", escapeHtml(quote.service.name))}
+        ${kv("Service", escapeHtml(quoteServiceLabel(quote)))}
         ${kv("Est. price", `${formatUsd(quote.price.amount)} (Oregon median ${formatUsd(quote.oregon.median)})`)}
         ${kv("Duration", `${quote.durationMinutes} minutes blocked`)}
         ${kv("Name", escapeHtml(contact.name || "—"))}
@@ -436,7 +479,7 @@ export function buildBookingEmailOwner(
   })
   return makeMessage({
     to: site.ownerEmail,
-    subject: `New booking: ${formatDateShort(booking.date)} ${booking.startLabel} — ${contact.name || contact.email} · ${quote.service.name}`,
+    subject: `New booking: ${formatDateShort(booking.date)} ${booking.startLabel} — ${contact.name || contact.email} · ${quoteServiceLabel(quote)}`,
     html,
     replyTo: contact.email,
     attachments: [{ filename: `heart-and-hammer-${quote.reference}.ics`, content: icsBase64, contentType: "text/calendar" }],

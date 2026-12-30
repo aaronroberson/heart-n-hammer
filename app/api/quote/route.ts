@@ -32,8 +32,7 @@ export async function POST(req: Request) {
   const data = parsed.data
 
   const quote = await generateQuote({
-    service: data.service,
-    quantity: data.quantity,
+    items: data.items,
     materials: data.materials,
     condition: data.condition,
     access: data.access,

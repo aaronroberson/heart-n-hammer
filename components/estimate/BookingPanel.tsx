@@ -32,7 +32,7 @@ import {
   shiftMonth,
   weekdayOfDateKey,
 } from "@/lib/time"
-import { cn } from "@/lib/utils"
+import { cn, quoteServiceLabel, quoteServiceSlugs } from "@/lib/utils"
 
 export interface DeliveryState {
   customer: "sent" | "queued"
@@ -156,7 +156,7 @@ function BookingConfirmed({
               <span className="block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-mist/40">
                 Service
               </span>
-              <span className="mt-0.5 block font-medium text-mist">{quote.service.name}</span>
+              <span className="mt-0.5 block font-medium text-mist">{quoteServiceLabel(quote)}</span>
             </span>
           </dd>
         </div>
@@ -381,7 +381,7 @@ export function BookingPanel({ quote, email, initialBooking = null, initialDeliv
     setOpenDay(null)
     setSubmitError(null)
     setConflictNotice(null)
-    track("booking_started", { service: quote.service.slug, date: dayKeyValue, start: slot.start })
+    track("booking_started", { service: quoteServiceSlugs(quote), date: dayKeyValue, start: slot.start })
   }
 
   const refetchAvailability = useCallback(() => {
@@ -421,7 +421,7 @@ export function BookingPanel({ quote, email, initialBooking = null, initialDeliv
         setDelivery(json.delivery ?? { customer: "queued", owner: "queued" })
         setSelected(null)
         track("booking_completed", {
-          service: quote.service.slug,
+          service: quoteServiceSlugs(quote),
           date: json.booking.date,
           start: json.booking.start,
           price: quote.price.amount,

@@ -11,9 +11,12 @@ import type { BookingRecord } from "@/lib/booking"
 import type { QuoteResult } from "@/lib/quote"
 import {
   categories,
+  fromPrice,
   priceRow,
   servicesBySlug,
   tierFromPrice,
+  type PricingRow,
+  type Service,
   type UnitSpec,
 } from "@/data/services"
 import {
@@ -228,6 +231,237 @@ function MiniSummaryRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+function QuantityControl({
+  id,
+  unit,
+  median,
+  value,
+  error,
+  onChange,
+  onBlur,
+  onNudge,
+}: {
+  id: string
+  unit: UnitSpec
+  median: number
+  value: string
+  error?: string
+  onChange: (value: string) => void
+  onBlur: () => void
+  onNudge: (direction: 1 | -1) => void
+}) {
+  const describedBy = error ? `${id}-error` : `${id}-help`
+  return (
+    <div>
+      <label htmlFor={id} className="block text-[0.92rem] font-semibold text-mist">
+        How much? <span className="font-normal text-mist/50">({unit.label})</span>
+      </label>
+      <div className="mt-2.5 flex max-w-xs items-stretch gap-2">
+        <button
+          type="button"
+          onClick={() => onNudge(-1)}
+          aria-label={`Decrease quantity by ${unit.step}`}
+          className="grid w-12 shrink-0 place-items-center rounded-2xl border border-mist/15 bg-mist/[0.04] text-mist transition-colors hover:border-ember hover:text-ember-bright"
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => {
+            const v = e.target.value
+            if (/^\d*\.?\d{0,2}$/.test(v)) onChange(v)
+          }}
+          onBlur={onBlur}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={cn(
+            "field-dark !w-auto min-w-0 flex-1 px-2 text-center font-display text-[1.35rem] font-semibold tabular-nums !py-2.5",
+            error && "field-error",
+          )}
+        />
+        <button
+          type="button"
+          onClick={() => onNudge(1)}
+          aria-label={`Increase quantity by ${unit.step}`}
+          className="grid w-12 shrink-0 place-items-center rounded-2xl border border-mist/15 bg-mist/[0.04] text-mist transition-colors hover:border-ember hover:text-ember-bright"
+        >
+          <Icon name="plus" size={16} />
+        </button>
+      </div>
+      <p id={`${id}-help`} className="mt-2 text-[0.8rem] text-mist/50">
+        {unit.short} · most jobs are around {unit.default} · typical Oregon median {formatUsd(median)}
+      </p>
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  )
+}
+
+interface SelectedItem {
+  slug: string
+  quantity: string
+}
+
+interface ResolvedItem extends SelectedItem {
+  service: Service
+  row: PricingRow
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sticky live-estimate / trust sidebar (≥1200px)                              */
+/* -------------------------------------------------------------------------- */
+
+function EstimateSidebar({
+  step,
+  items,
+  matching,
+  description,
+}: {
+  step: Step
+  items: ResolvedItem[]
+  matching: boolean
+  description: string
+}) {
+  const count = items.length
+  const medianTotal = items.reduce((sum, it) => sum + it.row.median, 0)
+  const fromTotal = items.reduce((sum, it) => sum + fromPrice(it.slug), 0)
+  const hasDescription = description.trim().length > 0
+  const currentStep = STEPS[step] ?? STEPS[0]!
+
+  return (
+    <aside
+      aria-label="Live estimate preview"
+      className="relative overflow-hidden rounded-card border border-mist/12 bg-ink/70 p-5 shadow-lift"
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_100%_0%,rgb(var(--ember)/0.14),transparent_60%)]" />
+      </div>
+
+      <div className="relative">
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-ember">
+            <span className="relative flex h-2 w-2" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-ember/60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-ember" />
+            </span>
+            Live estimate
+          </p>
+          <span className="text-[0.66rem] font-semibold uppercase tracking-[0.14em] text-mist/40">
+            Step {step + 1}/4 · {currentStep.label}
+          </span>
+        </div>
+
+        <div className="mt-4 flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-[1.2rem] font-medium leading-tight tracking-[-0.02em] text-mist">
+            {count === 0 ? "Your estimate" : matching ? "Matched services" : "Selected services"}
+          </h2>
+          {count > 1 ? <span className="chip chip-ember shrink-0">One visit</span> : null}
+        </div>
+
+        {count === 0 ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-mist/15 bg-mist/[0.02] p-4 text-[0.82rem] leading-relaxed text-mist/55">
+            {hasDescription
+              ? "Keep typing — services we match from your description appear here as you go."
+              : "Describe the job or pick a service on the left. Everything you select appears here with pricing."}
+          </div>
+        ) : (
+          <ul className="mt-3 space-y-2.5">
+            {items.map((it) => (
+              <li
+                key={it.slug}
+                className="flex items-start justify-between gap-3 rounded-2xl border border-mist/10 bg-mist/[0.03] p-3"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ember/30 bg-ember/10 text-ember">
+                    <Icon name={it.service.icon} size={15} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[0.86rem] font-semibold leading-snug text-mist">{it.service.name}</p>
+                    <p className="mt-0.5 text-[0.72rem] text-mist/50">
+                      {step >= 1
+                        ? `${it.quantity || "—"} ${it.row.unit.short}`
+                        : `${categories.find((c) => c.slug === it.service.category)?.name ?? "Service"}${
+                            it.service.seasonal ? " · Seasonal" : ""
+                          }`}
+                    </p>
+                  </div>
+                </div>
+                <p className="shrink-0 text-right font-display text-[0.98rem] font-semibold tabular-nums leading-tight text-ember-bright">
+                  from {tierFromPrice(it.slug)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {count > 0 ? (
+          <div className="mt-4 rounded-2xl border border-ember/25 bg-ember/[0.07] p-4">
+            <p className="text-[0.64rem] font-semibold uppercase tracking-[0.16em] text-mist/45">
+              {count > 1 ? "Combined estimate" : "Estimate"}
+            </p>
+            <div className="mt-2 space-y-1.5">
+              <p className="flex items-baseline justify-between gap-3 text-[0.78rem] text-mist/55">
+                <span>{count > 1 ? "Combined Oregon median" : "Typical Oregon median"}</span>
+                <span className="tabular-nums line-through decoration-mist/35">{formatUsd(medianTotal)}</span>
+              </p>
+              <p className="flex items-baseline justify-between gap-3">
+                <span className="text-[0.8rem] text-mist/70">Heart &amp; Hammer from</span>
+                <span className="font-display text-[1.55rem] font-semibold tabular-nums leading-none tracking-[-0.02em] text-mist">
+                  {formatUsd(fromTotal)}
+                </span>
+              </p>
+            </div>
+            <p className="mt-2.5 flex items-start gap-2 text-[0.74rem] leading-relaxed text-mist/50">
+              <Icon name="spark" size={13} className="mt-0.5 shrink-0 text-ember" />
+              {count > 1 ? `${count} services, one visit, one trip fee. ` : ""}
+              Final itemized price on step 4 — always 20–30% below the Oregon median.
+            </p>
+          </div>
+        ) : null}
+
+        <div className="mt-5 border-t border-mist/10 pt-4">
+          <p className="text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-mist/40">
+            Why Heart &amp; Hammer
+          </p>
+          <ul className="mt-3 space-y-2.5 text-[0.81rem] leading-snug text-mist/70">
+            <li className="flex items-start gap-2.5">
+              <Icon name="shield" size={15} className="mt-0.5 shrink-0 text-ember" />
+              20–30% below the Oregon median — every estimate
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Icon name="quote" size={15} className="mt-0.5 shrink-0 text-ember" />
+              Itemized: labor, materials and trip fee
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Icon name="lock" size={15} className="mt-0.5 shrink-0 text-ember" />
+              No account or phone number needed
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Icon name="clock" size={15} className="mt-0.5 shrink-0 text-ember" />
+              Sun–Fri · 10 AM–6 PM Pacific
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Icon name="map" size={15} className="mt-0.5 shrink-0 text-ember" />
+              Locally owned in Portland, Oregon
+            </li>
+          </ul>
+        </div>
+
+        <p className="mt-4 rounded-xl border border-mist/10 bg-mist/[0.02] p-3.5 text-[0.78rem] leading-relaxed text-mist/55">
+          Not sure what to call it? Call Aaron at{" "}
+          <a href="tel:+15035550123" className="link-wipe font-semibold text-mist">
+            (503) 555-0123
+          </a>
+          .
+        </p>
+      </div>
+    </aside>
+  )
+}
+
 /* -------------------------------------------------------------------------- */
 /* Estimate flow                                                               */
 /* -------------------------------------------------------------------------- */
@@ -242,8 +476,7 @@ export function EstimateFlow({
   const reduce = useReducedMotion()
 
   const [step, setStep] = useState<Step>(0)
-  const [slug, setSlug] = useState<string | null>(null)
-  const [quantity, setQuantity] = useState("")
+  const [items, setItems] = useState<SelectedItem[]>([])
   const [materials, setMaterials] = useState<Materials>("we-supply")
   const [condition, setCondition] = useState<Condition>("typical")
   const [access, setAccess] = useState<Access>("indoor")
@@ -273,15 +506,45 @@ export function EstimateFlow({
   const prevStep = useRef<Step>(0)
   const photoInputRef = useRef<HTMLInputElement>(null)
 
-  const service = slug ? servicesBySlug[slug] ?? null : null
-  const row = slug ? priceRow(slug) : null
-  const unit: UnitSpec | null = row?.unit ?? null
-
   const plainQuery = description.trim()
   const plainMatches = useMemo(() => {
     if (plainQuery.length < 3) return []
     return suggestServices(plainQuery, 3)
   }, [plainQuery])
+  const matchedSlugs = useMemo(() => plainMatches.map((m) => m.service.slug), [plainMatches])
+  const matchedKey = matchedSlugs.join("|")
+  const selectedSlugs = useMemo(() => new Set(items.map((it) => it.slug)), [items])
+  const lastMatchedKey = useRef("")
+  const autoSlugsRef = useRef<Set<string>>(new Set())
+  const manualSlugsRef = useRef<Set<string>>(new Set())
+  const dismissedRef = useRef<Set<string>>(new Set())
+
+  // Every service matched from the plain-English description is included automatically.
+  // Editing the description adds new matches and drops ones that were only auto-added;
+  // anything the customer picked or toggled themselves is left alone.
+  useEffect(() => {
+    if (lastMatchedKey.current === matchedKey) return
+    lastMatchedKey.current = matchedKey
+    const nextMatched = matchedKey ? matchedKey.split("|") : []
+    const prevAuto = autoSlugsRef.current
+    for (const s of Array.from(dismissedRef.current)) {
+      if (!nextMatched.includes(s)) dismissedRef.current.delete(s)
+    }
+    const newlyAuto = nextMatched.filter((s) => !dismissedRef.current.has(s) && !manualSlugsRef.current.has(s))
+    setItems((prev) => {
+      const present = new Set(prev.map((i) => i.slug))
+      const kept = prev.filter((i) => {
+        if (manualSlugsRef.current.has(i.slug)) return true
+        if (newlyAuto.includes(i.slug)) return true
+        return !prevAuto.has(i.slug)
+      })
+      const additions: SelectedItem[] = newlyAuto
+        .filter((s) => !present.has(s))
+        .map((s) => ({ slug: s, quantity: String(priceRow(s).unit.default) }))
+      return [...kept, ...additions]
+    })
+    autoSlugsRef.current = new Set(newlyAuto)
+  }, [matchedKey])
 
   /* ------------------------------ boot / params ----------------------------- */
 
@@ -311,11 +574,24 @@ export function EstimateFlow({
           return json
         })
         .then((json) => {
-          setQuote(json.quote!)
+          const saved = json.quote!
+          setQuote(saved)
           setDelivery(json.delivery ?? { customer: "queued", owner: "queued" })
           setInitialBooking(json.booking ?? null)
-          setSlug(json.quote!.service.slug)
-          setQuantity(String(json.quote!.inputs.quantity))
+          const restored: SelectedItem[] =
+            saved.items && saved.items.length > 0
+              ? saved.items.map((it) => ({
+                  slug: it.service.slug,
+                  quantity: String(it.inputs.quantity),
+                }))
+              : [{ slug: saved.service.slug, quantity: String(saved.inputs.quantity) }]
+          manualSlugsRef.current = new Set(restored.map((it) => it.slug))
+          setItems(restored)
+          setMaterials(saved.inputs.materials)
+          setCondition(saved.inputs.condition)
+          setAccess(saved.inputs.access)
+          setUrgency(saved.inputs.urgency)
+          setDescription(saved.inputs.description ?? "")
           setSubmittedEmail("")
           setStep(3)
         })
@@ -327,8 +603,8 @@ export function EstimateFlow({
     }
 
     if (serviceParam && servicesBySlug[serviceParam]) {
-      setSlug(serviceParam)
-      setQuantity(String(priceRow(serviceParam).unit.default))
+      manualSlugsRef.current = new Set([serviceParam])
+      setItems([{ slug: serviceParam, quantity: String(priceRow(serviceParam).unit.default) }])
       setStep(1)
     }
   }, [initialRef, initialService])
@@ -348,36 +624,105 @@ export function EstimateFlow({
 
   /* --------------------------------- actions -------------------------------- */
 
-  const selectService = (nextSlug: string) => {
-    setSlug(nextSlug)
-    setQuantity(String(priceRow(nextSlug).unit.default))
+  const addService = (nextSlug: string, manual = true) => {
+    if (!servicesBySlug[nextSlug]) return
+    if (manual) {
+      manualSlugsRef.current.add(nextSlug)
+      dismissedRef.current.delete(nextSlug)
+    }
+    setItems((prev) =>
+      prev.some((it) => it.slug === nextSlug)
+        ? prev
+        : [...prev, { slug: nextSlug, quantity: String(priceRow(nextSlug).unit.default) }],
+    )
+    setErrors({})
+    setFormError(null)
+  }
+
+  const removeService = (nextSlug: string) => {
+    manualSlugsRef.current.delete(nextSlug)
+    autoSlugsRef.current.delete(nextSlug)
+    if (matchedSlugs.includes(nextSlug)) dismissedRef.current.add(nextSlug)
+    setItems((prev) => prev.filter((it) => it.slug !== nextSlug))
+    setErrors((prev) => {
+      const nextErr = { ...prev }
+      delete nextErr[`quantity:${nextSlug}`]
+      return nextErr
+    })
+  }
+
+  const toggleService = (nextSlug: string) => {
+    if (selectedSlugs.has(nextSlug)) removeService(nextSlug)
+    else addService(nextSlug, true)
+  }
+
+  const addServiceAndReveal = (nextSlug: string) => {
+    addService(nextSlug, true)
+    if (typeof window === "undefined") return
+    window.setTimeout(() => {
+      document.getElementById("estimate-selection")?.scrollIntoView({
+        behavior: reduce ? "auto" : "smooth",
+        block: "center",
+      })
+    }, 90)
+  }
+
+  const goToDetails = () => {
+    if (items.length === 0) {
+      setFormError("Choose or describe at least one service to continue.")
+      return
+    }
     setErrors({})
     setFormError(null)
     setStep(1)
   }
 
-  const nudgeQuantity = (direction: 1 | -1) => {
-    if (!unit) return
-    const current = Number(quantity)
-    const base = Number.isFinite(current) && quantity.trim() !== "" ? current : unit.default
+  const updateQuantity = (targetSlug: string, value: string) => {
+    setItems((prev) => prev.map((it) => (it.slug === targetSlug ? { ...it, quantity: value } : it)))
+    if (errors[`quantity:${targetSlug}`]) {
+      setErrors((e) => ({ ...e, [`quantity:${targetSlug}`]: "" }))
+    }
+  }
+
+  const nudgeQuantity = (targetSlug: string, direction: 1 | -1) => {
+    const item = items.find((it) => it.slug === targetSlug)
+    if (!item) return
+    const unit = priceRow(targetSlug).unit
+    const current = Number(item.quantity)
+    const base = Number.isFinite(current) && item.quantity.trim() !== "" ? current : unit.default
     const next = clamp(base + direction * unit.step, unit.min, unit.max)
     // Snap to the unit step when the current value is off-grid.
     const snapped = unit.step > 1 ? Math.round(next / unit.step) * unit.step : next
     const clamped = clamp(snapped, unit.min, unit.max)
-    setQuantity(String(clamped))
-    if (errors.quantity) setErrors((e) => ({ ...e, quantity: "" }))
+    updateQuantity(targetSlug, String(clamped))
+  }
+
+  const blurQuantity = (targetSlug: string) => {
+    const item = items.find((it) => it.slug === targetSlug)
+    if (!item || item.quantity.trim() === "") return
+    const unit = priceRow(targetSlug).unit
+    const n = Number(item.quantity)
+    if (!Number.isFinite(n)) return
+    const clamped = clamp(unit.step > 1 ? Math.round(n / unit.step) * unit.step : n, unit.min, unit.max)
+    if (clamped !== n) updateQuantity(targetSlug, String(clamped))
   }
 
   const validateDetails = (): boolean => {
-    if (!unit) return false
-    const n = Number(quantity)
     const next: Record<string, string> = {}
-    if (quantity.trim() === "" || !Number.isFinite(n) || n <= 0) {
-      next.quantity = "Enter a quantity to continue"
-    } else if (n < unit.min) {
-      next.quantity = `The smallest job we quote online is ${unit.min} ${unit.short} — call for smaller fixes.`
-    } else if (n > unit.max) {
-      next.quantity = `For more than ${unit.max} ${unit.short}, call (503) 555-0123 for a custom quote.`
+    if (items.length === 0) {
+      next.scope = "Choose at least one service to continue"
+    }
+    for (const item of items) {
+      const unit = priceRow(item.slug).unit
+      const q = item.quantity
+      const n = Number(q)
+      if (q.trim() === "" || !Number.isFinite(n) || n <= 0) {
+        next[`quantity:${item.slug}`] = "Enter a quantity to continue"
+      } else if (n < unit.min) {
+        next[`quantity:${item.slug}`] = `The smallest job we quote online is ${unit.min} ${unit.short} — call for smaller fixes.`
+      } else if (n > unit.max) {
+        next[`quantity:${item.slug}`] = `For more than ${unit.max} ${unit.short}, call (503) 555-0123 for a custom quote.`
+      }
     }
     setErrors(next)
     return Object.keys(next).length === 0
@@ -412,12 +757,14 @@ export function EstimateFlow({
 
   const submitQuote = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!slug || submitting) return
+    if (items.length === 0 || submitting) return
     setFormError(null)
-    const qty = Number(quantity)
+    const serviceSlugs = items.map((it) => it.slug)
     const payload = {
-      service: slug,
-      quantity: Number.isFinite(qty) ? qty : 0,
+      items: items.map((it) => {
+        const qty = Number(it.quantity)
+        return { service: it.slug, quantity: Number.isFinite(qty) ? qty : 0 }
+      }),
       materials,
       condition,
       access,
@@ -478,9 +825,9 @@ export function EstimateFlow({
       setSubmittedEmail(email.trim().toLowerCase())
       setInitialBooking(null)
       setStep(3)
-      track("email_captured", { service: slug })
+      track("email_captured", { service: serviceSlugs.join("+") })
       track("quote_viewed", {
-        service: slug,
+        service: serviceSlugs.join("+"),
         reference: json.quote.reference,
         price: json.quote.price.amount,
         savings_percent: Math.round(json.quote.savings.percent),
@@ -494,8 +841,11 @@ export function EstimateFlow({
 
   const resetAll = () => {
     setStep(0)
-    setSlug(null)
-    setQuantity("")
+    setItems([])
+    autoSlugsRef.current = new Set()
+    manualSlugsRef.current = new Set()
+    dismissedRef.current = new Set()
+    lastMatchedKey.current = ""
     setMaterials("we-supply")
     setCondition("typical")
     setAccess("indoor")
@@ -525,7 +875,19 @@ export function EstimateFlow({
 
   const err = (key: string): string | undefined => errors[key] || errors[`contact.${key}`]
 
-  const categoryName = service ? categories.find((c) => c.slug === service.category)?.name ?? "" : ""
+  const resolvedItems = items
+    .map((it) => {
+      const service = servicesBySlug[it.slug]
+      const row = priceRow(it.slug)
+      return service && row ? { ...it, service, row } : null
+    })
+    .filter((it): it is NonNullable<typeof it> => it !== null)
+  const multi = resolvedItems.length > 1
+  const primaryItem = resolvedItems[0] ?? null
+  const primaryCategoryName = primaryItem
+    ? categories.find((c) => c.slug === primaryItem.service.category)?.name ?? ""
+    : ""
+  const medianTotal = resolvedItems.reduce((sum, it) => sum + it.row.median, 0)
 
   const stepMotion = reduce
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
@@ -534,8 +896,8 @@ export function EstimateFlow({
   /* --------------------------------- render --------------------------------- */
 
   return (
-    <section className="section-dark grain relative min-h-[100svh] overflow-hidden pb-24 pt-[calc(var(--nav-h)+clamp(2.25rem,5vw,3.75rem))]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <section className="section-dark grain relative min-h-[100svh] !overflow-visible pb-24 pt-[calc(var(--nav-h)+clamp(2.25rem,5vw,3.75rem))]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(100%_80%_at_90%_-10%,rgb(var(--teal)/0.38),transparent_55%),radial-gradient(80%_70%_at_0%_100%,rgb(var(--fir)/0.65),transparent_60%)]" />
         <div className="deco-lines absolute inset-0 opacity-50 [mask-image:linear-gradient(to_bottom,#000,transparent_80%)]" />
         <div className="glow-ember absolute -right-24 top-16 h-[26rem] w-[26rem] blur-2xl opacity-70" />
@@ -562,7 +924,8 @@ export function EstimateFlow({
             onReset={resetAll}
           />
         ) : (
-          <>
+          <div className="min-[1200px]:grid min-[1200px]:grid-cols-3 min-[1200px]:gap-8">
+            <div className="min-w-0 min-[1200px]:col-span-2">
             <div className="max-w-3xl">
               <p className="eyebrow flex items-center gap-3">
                 <span aria-hidden="true" className="inline-block h-px w-8 bg-ember/70" />
@@ -673,21 +1036,31 @@ export function EstimateFlow({
 
                         {plainMatches.length > 0 ? (
                           <div className="mt-4" aria-live="polite">
-                            <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-ember">
-                              We think it&apos;s
-                            </p>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                              <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-ember">
+                                {plainMatches.length > 1
+                                  ? `Matched ${plainMatches.length} services`
+                                  : "Matched from your description"}
+                              </p>
+                              <p className="text-[0.76rem] text-mist/50">
+                                {plainMatches.length > 1
+                                  ? "All included — toggle any off before continuing."
+                                  : "Included — toggle off or add another below."}
+                              </p>
+                            </div>
                             <div className="mt-2.5 grid gap-2.5">
-                              {plainMatches.map((match, i) => {
+                              {plainMatches.map((match) => {
                                 const matched = match.service
-                                const best = i === 0
+                                const included = selectedSlugs.has(matched.slug)
                                 return (
                                   <button
                                     key={matched.slug}
                                     type="button"
-                                    onClick={() => selectService(matched.slug)}
+                                    aria-pressed={included}
+                                    onClick={() => toggleService(matched.slug)}
                                     className={cn(
-                                      "group flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-all duration-300",
-                                      best
+                                      "group flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink",
+                                      included
                                         ? "border-ember/60 bg-ember/[0.08] hover:border-ember hover:bg-ember/[0.12]"
                                         : "border-mist/12 bg-mist/[0.03] hover:border-ember/45 hover:bg-ember/[0.06]",
                                     )}
@@ -696,20 +1069,25 @@ export function EstimateFlow({
                                       <span
                                         className={cn(
                                           "grid h-10 w-10 shrink-0 place-items-center rounded-full border",
-                                          best
+                                          included
                                             ? "border-ember/40 bg-ember/15 text-ember-bright"
-                                            : "border-mist/12 bg-ink/50 text-ember",
+                                            : "border-mist/12 bg-ink/50 text-mist/50",
                                         )}
                                       >
                                         <Icon name={matched.icon} size={18} />
                                       </span>
                                       <span className="min-w-0">
                                         <span className="flex flex-wrap items-center gap-2">
-                                          {best ? <span className="chip chip-ember">Best match</span> : null}
+                                          {included ? (
+                                            <span className="chip chip-ember inline-flex items-center gap-1">
+                                              <Icon name="check" size={11} strokeWidth={2.4} />
+                                              Included
+                                            </span>
+                                          ) : null}
                                           <span
                                             className={cn(
                                               "text-[0.95rem] font-semibold",
-                                              best ? "text-ember-bright" : "text-mist group-hover:text-ember-bright",
+                                              included ? "text-ember-bright" : "text-mist group-hover:text-ember-bright",
                                             )}
                                           >
                                             {matched.name}
@@ -720,21 +1098,41 @@ export function EstimateFlow({
                                         </span>
                                       </span>
                                     </span>
-                                    <span className="flex shrink-0 items-center gap-2 text-[0.78rem] font-semibold tabular-nums text-mist/60">
-                                      from {tierFromPrice(matched.slug)}
-                                      <Icon
-                                        name="arrow-right"
-                                        size={15}
-                                        className="text-mist/35 transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-ember"
-                                      />
+                                    <span className="flex shrink-0 flex-col items-end gap-1">
+                                      <span className="flex items-center gap-2 text-[0.78rem] font-semibold tabular-nums text-mist/60">
+                                        from {tierFromPrice(matched.slug)}
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          "inline-flex items-center gap-1.5 text-[0.76rem] font-semibold",
+                                          included ? "text-ember-bright" : "text-mist/45 group-hover:text-mist/80",
+                                        )}
+                                      >
+                                        <span
+                                          aria-hidden="true"
+                                          className={cn(
+                                            "grid h-5 w-5 place-items-center rounded-md border transition-colors",
+                                            included ? "border-ember bg-ember text-ink" : "border-mist/30 bg-mist/5",
+                                          )}
+                                        >
+                                          {included ? (
+                                            <Icon name="check" size={12} strokeWidth={2.4} />
+                                          ) : (
+                                            <Icon name="plus" size={11} />
+                                          )}
+                                        </span>
+                                        {included ? "Included · click to remove" : "Add to estimate"}
+                                      </span>
                                     </span>
                                   </button>
                                 )
                               })}
                             </div>
-                            <p className="mt-2.5 text-[0.78rem] text-mist/45">
-                              Pick one to see the details — or choose a different service below.
-                            </p>
+                            {plainMatches.length === 1 ? (
+                              <p className="mt-2.5 text-[0.78rem] text-mist/45">
+                                Need something else too? Add it below — we&apos;ll price everything in one visit.
+                              </p>
+                            ) : null}
                           </div>
                         ) : plainQuery.length >= 6 ? (
                           <div
@@ -743,23 +1141,77 @@ export function EstimateFlow({
                           >
                             <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-ember" />
                             <span>
-                              We couldn&apos;t match that to one service yet. Try naming the part — gutter, faucet,
+                              We couldn&apos;t match that to a service yet. Try naming the part — gutter, faucet,
                               drywall, door — or pick one yourself below.
                             </span>
                           </div>
                         ) : null}
                       </div>
 
+                      {items.length > 0 ? (
+                        <div
+                          id="estimate-selection"
+                          className="mt-5 rounded-2xl border border-ember/30 bg-ember/[0.06] p-4"
+                          aria-live="polite"
+                        >
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-ember">
+                              In this estimate · {items.length} {items.length === 1 ? "service" : "services"}
+                            </p>
+                            {items.length > 1 ? (
+                              <p className="text-[0.76rem] text-mist/50">One visit · one trip fee</p>
+                            ) : null}
+                          </div>
+                          <ul className="mt-2.5 flex flex-wrap gap-2">
+                            {resolvedItems.map((it) => (
+                              <li key={it.slug}>
+                                <span className="inline-flex items-center gap-2 rounded-full border border-ember/30 bg-ink/50 py-1.5 pl-3 pr-1.5 text-[0.82rem] font-medium text-mist">
+                                  <Icon name={it.service.icon} size={14} className="text-ember" />
+                                  {it.service.shortName || it.service.name}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeService(it.slug)}
+                                    aria-label={`Remove ${it.service.name} from this estimate`}
+                                    className="grid h-6 w-6 place-items-center rounded-full text-mist/55 transition-colors hover:bg-ember/20 hover:text-ember-bright"
+                                  >
+                                    <Icon name="close" size={11} />
+                                  </button>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="mt-4 flex flex-col gap-3 border-t border-ember/15 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-[0.82rem] text-mist/60">
+                              {items.length === 1
+                                ? "1 service selected · about 60 seconds to your price."
+                                : `${items.length} services selected · one visit, one trip fee, one itemized price.`}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={goToDetails}
+                              className="btn btn-ember btn-lg w-full shrink-0 sm:w-auto"
+                            >
+                              {items.length > 1 ? `Continue with ${items.length} services` : "Continue with 1 service"}
+                              <Icon name="arrow-right" size={17} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+
                       <div className="mt-7 flex items-center gap-3">
                         <span aria-hidden="true" className="h-px flex-1 bg-mist/10" />
                         <span className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-mist/40">
-                          Or pick it yourself
+                          {items.length > 0 ? "Add another service" : "Or pick it yourself"}
                         </span>
                         <span aria-hidden="true" className="h-px flex-1 bg-mist/10" />
                       </div>
 
                       <div className="mt-4">
-                        <ServiceCombobox value={slug} onSelect={selectService} />
+                        <ServiceCombobox
+                          value={items.length === 1 ? items[0]!.slug : null}
+                          selectedSlugs={items.map((it) => it.slug)}
+                          onSelect={(nextSlug) => addServiceAndReveal(nextSlug)}
+                        />
                       </div>
 
                       <p className="mt-7 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-mist/40">
@@ -769,31 +1221,55 @@ export function EstimateFlow({
                         {POPULAR.map((popularSlug) => {
                           const s = servicesBySlug[popularSlug]
                           if (!s) return null
+                          const added = selectedSlugs.has(popularSlug)
                           return (
                             <button
                               key={popularSlug}
                               type="button"
-                              onClick={() => selectService(popularSlug)}
-                              className="group flex items-center justify-between gap-3 rounded-2xl border border-mist/12 bg-mist/[0.03] px-4 py-3.5 text-left transition-all duration-300 hover:border-ember/60 hover:bg-ember/[0.08]"
+                              aria-pressed={added}
+                              onClick={() => {
+                                if (added) removeService(popularSlug)
+                                else addServiceAndReveal(popularSlug)
+                              }}
+                              className={cn(
+                                "group flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left transition-all duration-300",
+                                added
+                                  ? "border-ember/60 bg-ember/[0.08] hover:border-ember"
+                                  : "border-mist/12 bg-mist/[0.03] hover:border-ember/60 hover:bg-ember/[0.08]",
+                              )}
                             >
                               <span className="flex min-w-0 items-center gap-3">
-                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-mist/12 bg-ink/50 text-ember">
+                                <span
+                                  className={cn(
+                                    "grid h-9 w-9 shrink-0 place-items-center rounded-full border",
+                                    added
+                                      ? "border-ember/40 bg-ember/15 text-ember-bright"
+                                      : "border-mist/12 bg-ink/50 text-ember",
+                                  )}
+                                >
                                   <Icon name={s.icon} size={17} />
                                 </span>
                                 <span className="min-w-0">
-                                  <span className="block truncate text-[0.92rem] font-semibold text-mist group-hover:text-ember-bright">
+                                  <span
+                                    className={cn(
+                                      "block truncate text-[0.92rem] font-semibold",
+                                      added ? "text-ember-bright" : "text-mist group-hover:text-ember-bright",
+                                    )}
+                                  >
                                     {s.name}
                                   </span>
                                   <span className="mt-0.5 block truncate text-[0.76rem] text-mist/50">
-                                    {s.seasonal ? "Seasonal · " : ""}
-                                    from {tierFromPrice(popularSlug)}
+                                    {added ? "Added · click to remove" : `${s.seasonal ? "Seasonal · " : ""}from ${tierFromPrice(popularSlug)}`}
                                   </span>
                                 </span>
                               </span>
                               <Icon
-                                name="arrow-right"
+                                name={added ? "check" : "plus"}
                                 size={16}
-                                className="shrink-0 text-mist/35 transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-ember"
+                                className={cn(
+                                  "shrink-0 transition-colors",
+                                  added ? "text-ember-bright" : "text-mist/35 group-hover:text-ember",
+                                )}
                               />
                             </button>
                           )
@@ -827,7 +1303,7 @@ export function EstimateFlow({
                 ) : null}
 
                 {/* ------------------------------ STEP 1: DETAILS --------------------------- */}
-                {step === 1 && service && row && unit ? (
+                {step === 1 && primaryItem ? (
                   <motion.div
                     key="step-details"
                     {...stepMotion}
@@ -837,18 +1313,23 @@ export function EstimateFlow({
                       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-mist/10 pb-5">
                         <div className="flex min-w-0 items-start gap-3.5">
                           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ember/30 bg-ember/10 text-ember">
-                            <Icon name={service.icon} size={21} />
+                            <Icon name={multi ? "hammer" : primaryItem.service.icon} size={21} />
                           </span>
                           <div className="min-w-0">
                             <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-ember">
-                              {categoryName}
-                              {service.seasonal ? " · Seasonal" : ""}
+                              {multi
+                                ? `${resolvedItems.length} services · one visit`
+                                : `${primaryCategoryName}${primaryItem.service.seasonal ? " · Seasonal" : ""}`}
                             </p>
                             <h2 className="mt-1 font-display text-[clamp(1.4rem,2.6vw,1.9rem)] font-medium leading-tight tracking-[-0.025em] text-mist">
-                              {service.name}
+                              {multi
+                                ? resolvedItems.map((it) => it.service.shortName).join(" + ")
+                                : primaryItem.service.name}
                             </h2>
                             <p className="mt-1 max-w-lg text-[0.86rem] leading-relaxed text-mist/55">
-                              {service.summary}
+                              {multi
+                                ? "Set the size of each job below — we'll bundle everything into one visit with a single trip fee."
+                                : primaryItem.service.summary}
                             </p>
                           </div>
                         </div>
@@ -857,72 +1338,57 @@ export function EstimateFlow({
                           onClick={() => setStep(0)}
                           className="link-wipe shrink-0 text-[0.84rem] font-semibold text-mist/70 hover:text-ember-bright"
                         >
-                          Change service
+                          {multi ? "Change services" : "Change service"}
                         </button>
                       </div>
 
                       <div className="mt-6 space-y-7">
-                        {/* Quantity */}
-                        <div>
-                          <label htmlFor="estimate-quantity" className="block text-[0.92rem] font-semibold text-mist">
-                            How much?{" "}
-                            <span className="font-normal text-mist/50">({unit.label})</span>
-                          </label>
-                          <div className="mt-2.5 flex max-w-xs items-stretch gap-2">
-                            <button
-                              type="button"
-                              onClick={() => nudgeQuantity(-1)}
-                              aria-label={`Decrease quantity by ${unit.step}`}
-                              className="grid w-12 shrink-0 place-items-center rounded-2xl border border-mist/15 bg-mist/[0.04] text-mist transition-colors hover:border-ember hover:text-ember-bright"
-                            >
-                              <Icon name="minus" size={16} />
-                            </button>
-                            <input
-                              id="estimate-quantity"
-                              type="text"
-                              inputMode="decimal"
-                              autoComplete="off"
-                              value={quantity}
-                              onChange={(e) => {
-                                const v = e.target.value
-                                if (/^\d*\.?\d{0,2}$/.test(v)) {
-                                  setQuantity(v)
-                                  if (errors.quantity) setErrors((prev) => ({ ...prev, quantity: "" }))
-                                }
-                              }}
-                              onBlur={() => {
-                                if (quantity.trim() === "") return
-                                const n = Number(quantity)
-                                if (!Number.isFinite(n)) return
-                                const clamped = clamp(
-                                  unit.step > 1 ? Math.round(n / unit.step) * unit.step : n,
-                                  unit.min,
-                                  unit.max,
-                                )
-                                if (clamped !== n) setQuantity(String(clamped))
-                              }}
-                              aria-invalid={errors.quantity ? true : undefined}
-                              aria-describedby={errors.quantity ? "estimate-quantity-error" : "estimate-quantity-help"}
-                              className={cn(
-                                "field-dark !w-auto min-w-0 flex-1 px-2 text-center font-display text-[1.35rem] font-semibold tabular-nums !py-2.5",
-                                errors.quantity && "field-error",
-                              )}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => nudgeQuantity(1)}
-                              aria-label={`Increase quantity by ${unit.step}`}
-                              className="grid w-12 shrink-0 place-items-center rounded-2xl border border-mist/15 bg-mist/[0.04] text-mist transition-colors hover:border-ember hover:text-ember-bright"
-                            >
-                              <Icon name="plus" size={16} />
-                            </button>
-                          </div>
-                          <p id="estimate-quantity-help" className="mt-2 text-[0.8rem] text-mist/50">
-                            {unit.short} · most jobs are around {unit.default} · typical Oregon median{" "}
-                            {formatUsd(row.median)}
-                          </p>
-                          <FieldError id="estimate-quantity-error" message={errors.quantity} />
+                        {/* Quantities — one per selected service */}
+                        <div className="space-y-4">
+                          {resolvedItems.map((it, idx) => {
+                            const qtyId = multi ? `estimate-quantity-${it.slug}` : "estimate-quantity"
+                            const qtyError = errors[`quantity:${it.slug}`]
+                            return (
+                              <div
+                                key={it.slug}
+                                className={cn(
+                                  multi &&
+                                    "rounded-2xl border border-mist/10 bg-mist/[0.02] p-4 sm:p-5",
+                                )}
+                              >
+                                {multi ? (
+                                  <div className="mb-4 flex items-start gap-3">
+                                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-ember/30 bg-ember/10 text-ember">
+                                      <Icon name={it.service.icon} size={17} />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-[0.64rem] font-semibold uppercase tracking-[0.16em] text-ember">
+                                        Service {idx + 1} of {resolvedItems.length}
+                                      </p>
+                                      <p className="mt-0.5 font-display text-[1.08rem] font-medium leading-tight tracking-[-0.015em] text-mist">
+                                        {it.service.name}
+                                      </p>
+                                      <p className="mt-0.5 text-[0.78rem] leading-relaxed text-mist/50">
+                                        {it.service.cardBenefit}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ) : null}
+                                <QuantityControl
+                                  id={qtyId}
+                                  unit={it.row.unit}
+                                  median={it.row.median}
+                                  value={it.quantity}
+                                  error={qtyError}
+                                  onChange={(v) => updateQuantity(it.slug, v)}
+                                  onBlur={() => blurQuantity(it.slug)}
+                                  onNudge={(dir) => nudgeQuantity(it.slug, dir)}
+                                />
+                              </div>
+                            )
+                          })}
                         </div>
+                        {errors.scope ? <FieldError id="estimate-scope-error" message={errors.scope} /> : null}
 
                         <RadioCards
                           legend="Materials"
@@ -1083,7 +1549,7 @@ export function EstimateFlow({
                 ) : null}
 
                 {/* ------------------------------ STEP 2: EMAIL ----------------------------- */}
-                {step === 2 && service && row && unit ? (
+                {step === 2 && primaryItem ? (
                   <motion.div
                     key="step-contact"
                     {...stepMotion}
@@ -1280,20 +1746,33 @@ export function EstimateFlow({
                         <div className="rounded-card border border-mist/12 bg-mist/[0.03] p-5 sm:p-6">
                           <div className="flex items-center gap-3">
                             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-ember/30 bg-ember/10 text-ember">
-                              <Icon name={service.icon} size={19} />
+                              <Icon name={multi ? "hammer" : primaryItem.service.icon} size={19} />
                             </span>
                             <div className="min-w-0">
                               <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-mist/45">
                                 Your estimate so far
                               </p>
                               <p className="mt-0.5 truncate font-display text-[1.1rem] font-medium leading-tight tracking-[-0.015em] text-mist">
-                                {service.name}
+                                {multi ? `${resolvedItems.length} services · one visit` : primaryItem.service.name}
                               </p>
                             </div>
                           </div>
 
                           <dl className="mt-4 divide-y divide-mist/10 border-y border-mist/10">
-                            <MiniSummaryRow label="Scope" value={`${quantity} ${unit.label}`} />
+                            {multi ? (
+                              resolvedItems.map((it) => (
+                                <MiniSummaryRow
+                                  key={it.slug}
+                                  label={it.service.shortName}
+                                  value={`${it.quantity} ${it.row.unit.label}`}
+                                />
+                              ))
+                            ) : (
+                              <MiniSummaryRow
+                                label="Scope"
+                                value={`${primaryItem.quantity} ${primaryItem.row.unit.label}`}
+                              />
+                            )}
                             <MiniSummaryRow label="Materials" value={LABELS[materials] ?? materials} />
                             <MiniSummaryRow label="Condition" value={LABELS[condition] ?? condition} />
                             <MiniSummaryRow label="Access" value={LABELS[access] ?? access} />
@@ -1306,9 +1785,9 @@ export function EstimateFlow({
 
                           <div className="mt-4 rounded-2xl border border-mist/10 bg-ink/40 p-4">
                             <p className="flex items-baseline justify-between gap-3 text-[0.82rem] text-mist/55">
-                              <span>Typical Oregon median</span>
+                              <span>{multi ? "Combined Oregon median" : "Typical Oregon median"}</span>
                               <span className="font-display text-[1.2rem] font-medium tabular-nums text-mist/70 line-through decoration-mist/35">
-                                {formatUsd(row.median)}
+                                {formatUsd(medianTotal)}
                               </span>
                             </p>
                             <p className="mt-2 flex items-start gap-2 text-[0.8rem] leading-relaxed text-mist/55">
@@ -1339,7 +1818,19 @@ export function EstimateFlow({
                 Heart &amp; Hammer Handyman Services · Portland, OR · Sun–Fri 10 AM–6 PM Pacific
               </p>
             ) : null}
-          </>
+            </div>
+
+            <div className="hidden min-[1200px]:col-span-1 min-[1200px]:block">
+              <div className="sticky top-[calc(var(--nav-h)+1.5rem)]">
+                <EstimateSidebar
+                  step={step}
+                  items={resolvedItems}
+                  matching={plainMatches.length > 0}
+                  description={description}
+                />
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </section>

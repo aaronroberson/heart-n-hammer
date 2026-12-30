@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 
 interface ServiceComboboxProps {
   value: string | null
+  selectedSlugs?: string[]
   onSelect: (slug: string) => void
 }
 
@@ -40,7 +41,7 @@ function matches(service: Service, query: string): boolean {
  * viewport with a portalled overlay, focus trap, plain-English fallback matching and
  * full keyboard support.
  */
-export function ServiceCombobox({ value, onSelect }: ServiceComboboxProps) {
+export function ServiceCombobox({ value, selectedSlugs = [], onSelect }: ServiceComboboxProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [activeIndex, setActiveIndex] = useState(0)
@@ -53,6 +54,7 @@ export function ServiceCombobox({ value, onSelect }: ServiceComboboxProps) {
   const titleId = `${uid}-title`
 
   const selected = value ? services.find((s) => s.slug === value) ?? null : null
+  const selectedCount = selectedSlugs.length
 
   const { refs, context } = useFloating({
     open,
@@ -150,7 +152,11 @@ export function ServiceCombobox({ value, onSelect }: ServiceComboboxProps) {
         ref={refs.setReference}
         type="button"
         {...getReferenceProps({
-          "aria-label": selected ? `Service: ${selected.name}. Change service` : "Select a service",
+          "aria-label": selected
+            ? `Service: ${selected.name}. Add or manage services`
+            : selectedCount > 0
+              ? `Service: ${selectedCount} selected. Add another service`
+              : "Select a service",
           "aria-controls": dialogId,
           "aria-expanded": open,
         })}
@@ -172,6 +178,13 @@ export function ServiceCombobox({ value, onSelect }: ServiceComboboxProps) {
               </span>
               <span className="mt-0.5 block text-[0.78rem] text-mist/55">
                 {categories.find((c) => c.slug === selected.category)?.name} · from {tierFromPrice(selected.slug)}
+              </span>
+            </span>
+          ) : selectedCount > 0 ? (
+            <span className="min-w-0">
+              <span className="block text-[0.98rem] font-medium text-mist">Add another service</span>
+              <span className="mt-0.5 block text-[0.78rem] text-mist/50">
+                {selectedCount} selected — pick one to add it to this estimate
               </span>
             </span>
           ) : (
@@ -334,8 +347,16 @@ export function ServiceCombobox({ value, onSelect }: ServiceComboboxProps) {
                                           {service.summary}
                                         </span>
                                       </span>
-                                      <span className="shrink-0 text-[0.76rem] font-semibold tabular-nums text-mist/60">
-                                        from {tierFromPrice(service.slug)}
+                                      <span className="flex shrink-0 flex-col items-end gap-0.5">
+                                        <span className="text-[0.76rem] font-semibold tabular-nums text-mist/60">
+                                          from {tierFromPrice(service.slug)}
+                                        </span>
+                                        {selectedSlugs.includes(service.slug) ? (
+                                          <span className="inline-flex items-center gap-1 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-ember-bright">
+                                            <Icon name="check" size={11} strokeWidth={2.4} />
+                                            Added
+                                          </span>
+                                        ) : null}
                                       </span>
                                     </button>
                                   </li>

@@ -5,7 +5,7 @@ import { getLead, listBookings, saveBookingFile, saveLead, type BookingInfo } fr
 import { validateSlot } from "@/lib/booking"
 import { buildBookingIcs } from "@/lib/ics"
 import { sendBookingEmails } from "@/lib/email"
-import { makeReference } from "@/lib/utils"
+import { makeReference, quoteServiceLabel } from "@/lib/utils"
 import { timeToMinutes } from "@/lib/time"
 
 export const runtime = "nodejs"
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     date: booking.date,
     start: booking.start,
     end: booking.end,
-    serviceName: lead.quote.service.name,
+    serviceName: quoteServiceLabel(lead.quote),
     price: lead.quote.price.amount,
     customerEmail: contact.email,
     notes: booking.notes,

@@ -8,7 +8,8 @@ import { Counter } from "@/components/ui/Counter"
 import { BookingPanel, type DeliveryState } from "@/components/estimate/BookingPanel"
 import type { BookingRecord } from "@/lib/booking"
 import type { QuoteResult } from "@/lib/quote"
-import { formatUsd } from "@/lib/utils"
+import { servicesBySlug } from "@/data/services"
+import { formatUsd, quoteServiceLabel } from "@/lib/utils"
 
 interface QuoteRevealProps {
   quote: QuoteResult
@@ -68,6 +69,9 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
   const price = quote.price.amount
   const ratio = median > 0 ? Math.min(1, price / median) : 0.75
   const savingsPercent = Math.round(quote.savings.percent)
+  const items = quote.items ?? []
+  const multi = items.length > 1
+  const serviceLabel = quoteServiceLabel(quote)
 
   return (
     <div ref={sectionRef} tabIndex={-1} className="outline-none">
@@ -81,12 +85,13 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
           >
             <p className="eyebrow flex flex-wrap items-center gap-3">
               <span aria-hidden className="inline-block h-px w-8 bg-ember/70" />
-              Estimate {quote.reference} · {quote.service.name}
+              Estimate {quote.reference} · {serviceLabel}
             </p>
             <h2 className="mt-4 text-display-md text-mist">Here&apos;s your number.</h2>
             <p className="mt-4 max-w-xl text-[0.98rem] leading-relaxed text-mist/65">
-              {quote.scopeNote} Built from real Oregon benchmarks, held 20–30% below the typical median, and itemized
-              so you can see exactly where every dollar goes.
+              {multi
+                ? `${items.length} services, one visit and one trip fee. Each service is priced below, then combined into your total — built from real Oregon benchmarks, held 20–30% below the typical median, and itemized so you can see exactly where every dollar goes.`
+                : `${quote.scopeNote} Built from real Oregon benchmarks, held 20–30% below the typical median, and itemized so you can see exactly where every dollar goes.`}
             </p>
           </motion.div>
 
@@ -197,7 +202,7 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
               <span aria-hidden className="hidden h-1 w-1 rounded-full bg-mist/25 sm:block" />
               <span className="inline-flex items-center gap-2">
                 <Icon name="hammer" size={15} className="text-ember" />
-                {quote.inputs.quantity} {quote.inputs.unitShort}
+                {multi ? `${items.length} services` : `${quote.inputs.quantity} ${quote.inputs.unitShort}`}
               </span>
             </motion.p>
           </div>
@@ -299,6 +304,52 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
             </div>
           </motion.div>
 
+          {/* Services in this visit (multi-service estimates) */}
+          {multi ? (
+            <motion.div
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-8"
+            >
+              <h3 className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-mist/45">
+                Services in this visit
+              </h3>
+              <ul className="mt-3 space-y-2.5">
+                {items.map((item) => {
+                  const svc = servicesBySlug[item.service.slug]
+                  return (
+                    <li key={item.service.slug} className="rounded-2xl border border-mist/10 bg-mist/[0.03] p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ember/25 bg-ember/10 text-ember">
+                            <Icon name={svc?.icon ?? "hammer"} size={17} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[0.94rem] font-semibold text-mist">{item.service.name}</p>
+                            <p className="mt-0.5 text-[0.78rem] text-mist/50">
+                              {item.inputs.quantity.toLocaleString("en-US")} {item.inputs.unitShort} · ~{item.hours} hrs
+                              on site
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-display text-[1.15rem] font-semibold tabular-nums leading-none tracking-[-0.02em] text-mist">
+                            {formatUsd(item.price)}
+                          </p>
+                          <p className="mt-1 text-[0.72rem] tabular-nums text-mist/40 line-through decoration-mist/30">
+                            {formatUsd(item.oregon.median)} median
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-[0.78rem] leading-relaxed text-mist/45">{item.scopeNote}</p>
+                    </li>
+                  )
+                })}
+              </ul>
+            </motion.div>
+          ) : null}
+
           {/* Line items */}
           <div className="mt-8">
             <h3 className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-mist/45">
@@ -346,7 +397,9 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
               <div>
                 <p className="font-display text-[1.18rem] font-semibold tracking-[-0.02em] text-mist">Your total</p>
                 <p className="mt-0.5 text-[0.76rem] text-mist/50">
-                  {quote.inputs.quantity} {quote.inputs.unitLabel} · {quote.reference}
+                  {multi
+                    ? `${items.length} services · ${quote.reference}`
+                    : `${quote.inputs.quantity} ${quote.inputs.unitLabel} · ${quote.reference}`}
                 </p>
               </div>
               <p className="font-display text-[2rem] font-semibold tabular-nums leading-none tracking-[-0.04em] text-ember-bright">

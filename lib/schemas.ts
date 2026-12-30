@@ -60,9 +60,19 @@ export const quoteContactSchema = z.object({
   consent: z.literal(true, { errorMap: () => ({ message: "Please agree to receive your estimate by email" }) }),
 })
 
-export const quoteRequestSchema = z.object({
+export const quoteItemRequestSchema = z.object({
   service: z.enum(serviceSlugs, { errorMap: () => ({ message: "Choose a service" }) }),
-  quantity: z.number({ invalid_type_error: "Enter a number" }).finite().positive("Enter a quantity"),
+  quantity: z.number({ invalid_type_error: "Enter a number" }).finite("Enter a number").positive("Enter a quantity"),
+})
+
+export type QuoteItemRequest = z.infer<typeof quoteItemRequestSchema>
+
+const quoteRequestBaseSchema = z.object({
+  items: z
+    .array(quoteItemRequestSchema)
+    .min(1, "Choose at least one service")
+    .max(6, "For more than 6 services, call (503) 555-0123")
+    .refine((items) => new Set(items.map((i) => i.service)).size === items.length, "Each service can only be listed once"),
   materials: materialsEnum,
   condition: conditionEnum,
   access: accessEnum,
@@ -77,6 +87,21 @@ export const quoteRequestSchema = z.object({
     .or(z.literal("")),
   source: z.string().trim().max(60).optional(),
 })
+
+/**
+ * Accept either `{ items: [{ service, quantity }] }` (multi-service estimates) or the
+ * original single-service shape `{ service, quantity }`, normalising both to `items`.
+ */
+export const quoteRequestSchema = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const obj = raw as Record<string, unknown>
+    if (obj.items === undefined && obj.service !== undefined) {
+      const { service, quantity, ...rest } = obj
+      return { ...rest, items: [{ service, quantity }] }
+    }
+  }
+  return raw
+}, quoteRequestBaseSchema)
 
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>
 

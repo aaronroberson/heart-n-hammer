@@ -8,7 +8,7 @@ import {
   makeReference,
   pluralize,
 } from "@/lib/utils"
-import type { Access, Condition, Materials, QuoteRequest, Urgency } from "@/lib/schemas"
+import type { Access, Condition, Materials, QuoteItemRequest, Urgency } from "@/lib/schemas"
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                       */
@@ -50,6 +50,17 @@ export interface QuoteLineItem {
   tooltip: string
 }
 
+export interface QuoteItem {
+  service: { slug: string; name: string; category: string }
+  inputs: { quantity: number; unitLabel: string; unitShort: string }
+  hours: number
+  price: number
+  oregon: { median: number; low: number; high: number }
+  savings: { amount: number; percent: number }
+  discountRate: number
+  scopeNote: string
+}
+
 export interface QuoteResult {
   reference: string
   createdAt: string
@@ -64,6 +75,8 @@ export interface QuoteResult {
     urgency: Urgency
     description: string
   }
+  /** Every service priced in this estimate. The first entry mirrors `service` / `inputs`. */
+  items: QuoteItem[]
   hours: number
   durationMinutes: number
   lineItems: QuoteLineItem[]
@@ -115,7 +128,12 @@ const URGENCY_LABEL: Record<Urgency, string> = {
 /* Deterministic pricing engine                                                */
 /* -------------------------------------------------------------------------- */
 
-export type QuoteEngineInput = Omit<QuoteRequest, "contact" | "photo" | "honeypot" | "source" | "description"> & {
+export type QuoteEngineInput = {
+  items: QuoteItemRequest[]
+  materials: Materials
+  condition: Condition
+  access: Access
+  urgency: Urgency
   description?: string
 }
 
@@ -123,22 +141,40 @@ function roundQuarter(n: number): number {
   return Math.round(n * 4) / 4
 }
 
-export function computeQuote(input: QuoteEngineInput, reference?: string): QuoteResult {
-  const row = pricing.services[input.service]
-  const service = servicesBySlug[input.service]
-  if (!row || !service) throw new Error(`Unknown service "${input.service}"`)
+interface ServiceCore {
+  service: { slug: string; name: string; category: string }
+  inputs: { quantity: number; unitLabel: string; unitShort: string }
+  hours: number
+  median: number
+  rangeLow: number
+  rangeHigh: number
+  price: number
+  discountRate: number
+  savingsAmount: number
+  savingsPercent: number
+  materialsSuppliedCost: number
+  scopeNote: string
+}
 
-  const meta = pricing.meta
+function computeServiceCore(
+  item: QuoteItemRequest,
+  shared: Pick<QuoteEngineInput, "materials" | "condition" | "access" | "urgency">,
+  meta: { region: string; tripFee: number; minimumHours: number },
+): ServiceCore {
+  const row = pricing.services[item.service]
+  const service = servicesBySlug[item.service]
+  if (!row || !service) throw new Error(`Unknown service "${item.service}"`)
+
   const unit = row.unit
-  const qty = clamp(input.quantity, unit.min, unit.max)
+  const qty = clamp(item.quantity, unit.min, unit.max)
 
   // 1. On-site hours — scale from the baseline job, adjusted for condition & access.
   const rawHours =
     qty >= unit.default
       ? row.baseHours + (qty - unit.default) * row.hoursPerExtraUnit
       : row.baseHours * Math.max(0.6, qty / unit.default)
-  const conditionHoursMult = input.condition === "tough" ? 1.12 : input.condition === "easy" ? 0.92 : 1
-  const accessHoursMult = input.access === "ladder" ? 1.08 : input.access === "outdoor" ? 1.02 : 1
+  const conditionHoursMult = shared.condition === "tough" ? 1.12 : shared.condition === "easy" ? 0.92 : 1
+  const accessHoursMult = shared.access === "ladder" ? 1.08 : shared.access === "outdoor" ? 1.02 : 1
   const hours = Math.max(
     row.minHours || meta.minimumHours,
     roundQuarter(rawHours * conditionHoursMult * accessHoursMult),
@@ -149,8 +185,8 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
   const materialsSuppliedCost = Math.round(row.materials * clamp(0.8 + 0.2 * sizeFactor, 0.8, 2.2))
   const materialsBenchmark = row.materials
   const medianRaw =
-    row.median * sizeFactor * CONDITION_MULT[input.condition] * ACCESS_MULT[input.access] * URGENCY_MULT[input.urgency] -
-    (input.materials === "customer-supplied" ? materialsBenchmark : 0)
+    row.median * sizeFactor * CONDITION_MULT[shared.condition] * ACCESS_MULT[shared.access] * URGENCY_MULT[shared.urgency] -
+    (shared.materials === "customer-supplied" ? materialsBenchmark : 0)
   const median = Math.max(80, Math.round(medianRaw / 5) * 5)
   const scale = median / row.median
   const rangeLow = Math.max(50, Math.round((row.medianLow * scale) / 5) * 5)
@@ -164,9 +200,9 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
   )
   const complexity =
     0.55 * sizeScore +
-    0.25 * CONDITION_SCORE[input.condition] +
-    0.12 * ACCESS_SCORE[input.access] +
-    0.08 * URGENCY_SCORE[input.urgency]
+    0.25 * CONDITION_SCORE[shared.condition] +
+    0.12 * ACCESS_SCORE[shared.access] +
+    0.08 * URGENCY_SCORE[shared.urgency]
   const discountRate = clamp(0.3 - 0.1 * complexity, 0.2, 0.3)
 
   // Heart & Hammer price = median × (1 − d), then held strictly inside the 20–30% band.
@@ -176,19 +212,76 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
   const savingsAmount = median - price
   const savingsPercent = Math.round((savingsAmount / median) * 100)
 
-  // 4. Line items — labor absorbs the difference so they sum exactly to the quoted price.
-  const tripFee = meta.tripFee
-  const materialsLine =
+  return {
+    service: { slug: service.slug, name: service.name, category: service.category },
+    inputs: { quantity: qty, unitLabel: unit.label, unitShort: unit.short },
+    hours,
+    median,
+    rangeLow,
+    rangeHigh,
+    price,
+    discountRate,
+    savingsAmount,
+    savingsPercent,
+    materialsSuppliedCost,
+    scopeNote: row.scopeNote,
+  }
+}
+
+function discountDescriptor(rate: number): string {
+  return rate <= 0.225 ? "larger, more complex job" : rate >= 0.275 ? "small, straightforward job" : "typical project"
+}
+
+function ratePosition(rate: number): string {
+  return rate <= 0.225 ? "near the bottom" : rate >= 0.275 ? "near the top" : "in the middle"
+}
+
+function buildRationale(core: ServiceCore, input: QuoteEngineInput, materialsLine: number): string[] {
+  return [
+    `${core.hours} ${pluralize(core.hours, "hour")} of on-site time for ${core.inputs.quantity.toLocaleString("en-US")} ${core.inputs.unitLabel} (${CONDITION_LABEL[input.condition]}, ${ACCESS_LABEL[input.access]}).`,
+    `Oregon median for the same scope: ${formatUsd(core.median)}${urgencyNote(input.urgency)}.`,
     input.materials === "we-supply"
-      ? Math.min(materialsSuppliedCost, Math.max(0, price - tripFee - 20))
-      : 0
+      ? `Materials estimated at ${formatUsd(materialsLine)}; standard supplies are included.`
+      : "You're supplying the materials, so the median benchmark and your price both come down accordingly.",
+    `${core.savingsPercent}% below the Oregon median — this ${discountDescriptor(core.discountRate)} sits ${ratePosition(core.discountRate)} of our 20–30% savings band.`,
+  ]
+}
+
+export function computeQuote(input: QuoteEngineInput, reference?: string): QuoteResult {
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    throw new Error("At least one service is required")
+  }
+
+  const meta = pricing.meta
+  const cores = input.items.map((item) => computeServiceCore(item, input, meta))
+  const primary = cores[0]!
+  const multi = cores.length > 1
+
+  const hours = roundQuarter(cores.reduce((sum, core) => sum + core.hours, 0))
+  const totalMedian = cores.reduce((sum, core) => sum + core.median, 0)
+  const price = cores.reduce((sum, core) => sum + core.price, 0)
+  const rangeLow = cores.reduce((sum, core) => sum + core.rangeLow, 0)
+  const rangeHigh = cores.reduce((sum, core) => sum + core.rangeHigh, 0)
+  const savingsAmount = totalMedian - price
+  const savingsPercent = totalMedian > 0 ? Math.round((savingsAmount / totalMedian) * 100) : 0
+  // Each service sits inside the 20–30% band, so the combined total does too.
+  const discountRate = totalMedian > 0 ? savingsAmount / totalMedian : 0
+
+  // 4. Line items — one trip fee for the whole visit; labor absorbs the difference so
+  // they sum exactly to the quoted price.
+  const tripFee = meta.tripFee
+  const rawMaterials =
+    input.materials === "we-supply" ? cores.reduce((sum, core) => sum + core.materialsSuppliedCost, 0) : 0
+  const materialsLine = Math.min(rawMaterials, Math.max(0, price - tripFee - 20))
   const labor = Math.max(0, price - tripFee - materialsLine)
 
   const lineItems: QuoteLineItem[] = [
     {
       id: "labor",
       label: "Labor",
-      detail: `${hours} ${pluralize(hours, "hr")} on site · ${qty.toLocaleString("en-US")} ${unit.short}`,
+      detail: multi
+        ? `${hours} ${pluralize(hours, "hr")} on site · ${cores.length} services in one visit`
+        : `${hours} ${pluralize(hours, "hr")} on site · ${primary.inputs.quantity.toLocaleString("en-US")} ${primary.inputs.unitShort}`,
       amount: labor,
       tooltip:
         "On-site time for your project. We estimate hours from the scope you described — size, condition and access — then price them at our standard Portland rate.",
@@ -198,7 +291,9 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
       label: input.materials === "we-supply" ? "Materials & supplies" : "Materials (customer-supplied)",
       detail:
         input.materials === "we-supply"
-          ? "Standard materials, fasteners and sealants included"
+          ? multi
+            ? "Standard materials, fasteners and sealants for every service included"
+            : "Standard materials, fasteners and sealants included"
           : "You supply the materials — we bring the know-how and standard consumables",
       amount: materialsLine,
       tooltip:
@@ -209,46 +304,64 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
     {
       id: "trip",
       label: "Trip & minimum fee",
-      detail: `${meta.region.split(" (")[0]} · covers drive, setup and a ${meta.minimumHours}-hour minimum`,
+      detail: multi
+        ? `${meta.region.split(" (")[0]} · one visit, one trip fee — covers drive, setup and a ${meta.minimumHours}-hour minimum`
+        : `${meta.region.split(" (")[0]} · covers drive, setup and a ${meta.minimumHours}-hour minimum`,
       amount: tripFee,
-      tooltip:
-        "Flat fee that covers driving to your home, setting up and our minimum visit commitment. It's included in the total below — not added on top.",
+      tooltip: multi
+        ? "A single flat fee for the whole visit — driving to your home, setting up and our minimum visit commitment. It's included in the total below, not added on top."
+        : "Flat fee that covers driving to your home, setting up and our minimum visit commitment. It's included in the total below — not added on top.",
     },
   ]
 
   // 5. Plain-English rationale.
-  const discountDescriptor =
-    discountRate <= 0.225 ? "larger, more complex job" : discountRate >= 0.275 ? "small, straightforward job" : "typical project"
-  const rationale: string[] = [
-    `${hours} ${pluralize(hours, "hour")} of on-site time for ${qty.toLocaleString("en-US")} ${unit.label} (${CONDITION_LABEL[input.condition]}, ${ACCESS_LABEL[input.access]}).`,
-    `Oregon median for the same scope: ${formatUsd(median)}${urgencyNote(input.urgency)}.`,
-    input.materials === "we-supply"
-      ? `Materials estimated at ${formatUsd(materialsLine)}; standard supplies are included.`
-      : "You're supplying the materials, so the median benchmark and your price both come down accordingly.",
-    `${savingsPercent}% below the Oregon median — this ${discountDescriptor} sits ${discountRate <= 0.225 ? "near the bottom" : discountRate >= 0.275 ? "near the top" : "in the middle"} of our 20–30% savings band.`,
-  ]
+  const rationale: string[] = multi
+    ? [
+        ...cores.map(
+          (core) =>
+            `${core.service.name}: ${core.hours} ${pluralize(core.hours, "hour")} on site for ${core.inputs.quantity.toLocaleString("en-US")} ${core.inputs.unitLabel} (${CONDITION_LABEL[input.condition]}, ${ACCESS_LABEL[input.access]}), Oregon median ${formatUsd(core.median)}.`,
+        ),
+        `${cores.length} services bundled into one visit with a single trip fee — combined Oregon median ${formatUsd(totalMedian)}${urgencyNote(input.urgency)}.`,
+        input.materials === "we-supply"
+          ? `Materials estimated at ${formatUsd(materialsLine)} across the visit; standard supplies are included.`
+          : "You're supplying the materials, so the median benchmarks and your price come down accordingly.",
+        `${savingsPercent}% below the combined Oregon median — this ${discountDescriptor(discountRate)} sits ${ratePosition(discountRate)} of our 20–30% savings band.`,
+      ]
+    : buildRationale(primary, input, materialsLine)
 
   const durationMinutes = clamp(Math.ceil((hours * 60) / 30) * 30, 30, 300)
+
+  const items: QuoteItem[] = cores.map((core) => ({
+    service: core.service,
+    inputs: core.inputs,
+    hours: core.hours,
+    price: core.price,
+    oregon: { median: core.median, low: core.rangeLow, high: core.rangeHigh },
+    savings: { amount: core.savingsAmount, percent: core.savingsPercent },
+    discountRate: core.discountRate,
+    scopeNote: core.scopeNote,
+  }))
 
   return {
     reference: reference ?? makeReference(),
     createdAt: new Date().toISOString(),
-    service: { slug: service.slug, name: service.name, category: service.category },
+    service: primary.service,
     inputs: {
-      quantity: qty,
-      unitLabel: unit.label,
-      unitShort: unit.short,
+      quantity: primary.inputs.quantity,
+      unitLabel: primary.inputs.unitLabel,
+      unitShort: primary.inputs.unitShort,
       materials: input.materials,
       condition: input.condition,
       access: input.access,
       urgency: input.urgency,
       description: input.description ?? "",
     },
+    items,
     hours,
     durationMinutes,
     lineItems,
     price: { amount: price },
-    oregon: { median, low: rangeLow, high: rangeHigh, region: pricing.meta.region },
+    oregon: { median: totalMedian, low: rangeLow, high: rangeHigh, region: meta.region },
     savings: { amount: savingsAmount, percent: savingsPercent },
     discountRate,
     rationale,
@@ -262,7 +375,7 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
     },
     disclaimers: [...QUOTE_DISCLAIMERS],
     generatedBy: "deterministic-engine",
-    scopeNote: row.scopeNote,
+    scopeNote: cores.map((core) => core.scopeNote).join(" "),
   }
 }
 

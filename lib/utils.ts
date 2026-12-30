@@ -27,6 +27,24 @@ export function titleCase(value: string): string {
   return value.replace(/(^|[\s-])(\w)/g, (_, p1: string, p2: string) => `${p1}${p2.toUpperCase()}`)
 }
 
+/** "Drywall patching & painting + TV mounting" for multi-service quotes, or the single name. */
+export function quoteServiceLabel(quote: {
+  service: { name: string }
+  items?: { service: { name: string } }[]
+}): string {
+  const items = quote.items && quote.items.length > 0 ? quote.items : [quote]
+  return items.map((item) => item.service.name).join(" + ")
+}
+
+/** Slug list for analytics ("drywall-patching-and-painting+tv-mounting"). */
+export function quoteServiceSlugs(quote: {
+  service: { slug: string }
+  items?: { service: { slug: string } }[]
+}): string {
+  const items = quote.items && quote.items.length > 0 ? quote.items : [quote]
+  return items.map((item) => item.service.slug).join("+")
+}
+
 /** Deterministic-friendly unique id (safe for references visible to customers). */
 export function makeReference(prefix = "HH"): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
