@@ -3,10 +3,10 @@ import { Fraunces, Inter } from "next/font/google"
 import "./globals.css"
 
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics"
-import { Cursor } from "@/components/layout/Cursor"
 import { Footer } from "@/components/layout/Footer"
 import { Loader } from "@/components/layout/Loader"
 import { Nav } from "@/components/layout/Nav"
+import { PointerFX } from "@/components/layout/PointerFX"
 import { SmoothScroll } from "@/components/layout/SmoothScroll"
 import { JsonLd } from "@/components/seo/JsonLd"
 import { site } from "@/config/site"
@@ -119,7 +119,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <SmoothScroll />
         <Loader />
-        <Cursor />
+        <PointerFX />
         <Nav />
 
         <main id="main">{children}</main>

@@ -311,16 +311,6 @@
 }
 
 /* ==========================================================================
-   Custom cursor — only on fine pointers, and only once the JS cursor is live
-   ========================================================================== */
-@media (pointer: fine) {
-  html.has-custom-cursor,
-  html.has-custom-cursor * {
-    cursor: none !important;
-  }
-}
-
-/* ==========================================================================
    Reduced motion: swap animations for simple fades / static states
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
