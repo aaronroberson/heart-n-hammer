@@ -24,7 +24,7 @@ export function FinalCTA() {
       <div className="container-x relative text-center">
         <Reveal>
           <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-white/10 text-green-400">
-            <LogoMark size={34} animate title={null} className="opacity-50" />
+            <LogoMark size={34} animate title={null} className="opacity-25" />
           </span>
           <h2 id="final-cta-heading" className="mx-auto mt-7 max-w-4xl text-display text-mist opacity-75">
             Let&apos;s fix it. <span className="italic text-white">Properly.</span>
