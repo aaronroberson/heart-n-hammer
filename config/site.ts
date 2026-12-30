@@ -3,6 +3,8 @@
  * Update once the domain is secured (or via environment variables).
  */
 
+import { tripFeeWaived } from "@/config/pricing"
+
 const env = typeof process !== "undefined" ? process.env : ({} as NodeJS.ProcessEnv)
 
 export const site = {
@@ -10,8 +12,7 @@ export const site = {
   shortName: "Heart & Hammer",
   legalName: "Heart & Hammer Handyman Services LLC",
   tagline: "Fixed right. Treated like family.",
-  description:
-    "Handyman services for Portland, Oregon homes. Instant online estimates, 20–30% below typical Oregon pricing, and work done like it's our own house.",
+  description: `Handyman services for Portland, Oregon homes. Instant online estimates, 20–30% below typical Oregon pricing${tripFeeWaived ? " with the trip fee waived" : ""}, and work done like it's our own house.`,
   url: (env.NEXT_PUBLIC_SITE_URL || "https://heartandhammerpdx.com").replace(/\/$/, ""),
   ownerName: "Aaron Roberson",
   // Contact (NAP) — keep identical everywhere for local SEO.
@@ -75,7 +76,9 @@ export const site = {
     insured: "Insured — placeholder",
     bonded: "Bonded — placeholder",
   },
-  pricingClaim: "Save 20–30% vs. typical Oregon pricing",
+  pricingClaim: tripFeeWaived
+    ? "Save 20–30% vs. typical Oregon pricing — trip fee waived"
+    : "Save 20–30% vs. typical Oregon pricing",
   ratingPlaceholder: { value: "4.9", count: 0, note: "Placeholder — add real reviews before publishing ratings" },
   social: {
     googleBusinessProfile: "https://www.google.com/maps/search/Heart+%26+Hammer+Handyman+Services+Portland+OR",

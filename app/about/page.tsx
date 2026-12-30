@@ -5,6 +5,7 @@ import { FinalCTA } from "@/components/home/FinalCTA"
 import { JsonLd } from "@/components/seo/JsonLd"
 import { PageHero } from "@/components/ui/PageHero"
 import { Reveal } from "@/components/ui/Reveal"
+import { tripFeeWaived } from "@/config/pricing"
 import { site } from "@/config/site"
 import { values } from "@/data/services"
 import { img } from "@/lib/images"
@@ -12,8 +13,7 @@ import { absoluteUrl, breadcrumbJsonLd, buildMetadata } from "@/lib/seo"
 
 export const metadata = buildMetadata({
   title: "About Aaron Roberson | Heart & Hammer Handyman",
-  description:
-    "Meet Aaron Roberson, the Portland craftsman behind Heart & Hammer — straight answers, careful work, and upfront pricing 20–30% below the Oregon median.",
+  description: `Meet Aaron Roberson, the Portland craftsman behind Heart & Hammer — straight answers, careful work, and upfront pricing 20–30% below the Oregon median${tripFeeWaived ? " with the trip fee waived" : ""}.`,
   path: "/about",
 })
 
@@ -26,7 +26,7 @@ const PROCESS = [
   {
     n: "02",
     title: "You get a straight price",
-    body: "An itemized estimate in about a minute — labor, materials and trip fee — always 20–30% below the typical Oregon median. No account, no phone call required.",
+    body: `An itemized estimate in about a minute — labor, materials and ${tripFeeWaived ? "a waived trip fee" : "trip fee"} — always 20–30% below the typical Oregon median. No account, no phone call required.`,
   },
   {
     n: "03",
@@ -121,7 +121,7 @@ export default function AboutPage() {
                 {[
                   { value: "17", label: "services" },
                   { value: "6", label: "days a week" },
-                  { value: "20–30%", label: "below median" },
+                  { value: "20–30%", label: tripFeeWaived ? "below median + waived trip fee" : "below median" },
                 ].map((stat) => (
                   <div key={stat.label} className="rounded-2xl border border-ink/10 bg-white/65 p-4">
                     <p className="font-display text-[1.5rem] font-semibold leading-none tracking-[-0.03em] text-ink">
@@ -162,8 +162,8 @@ export default function AboutPage() {
               </p>
               <p>
                 And every estimate on this site starts with real Oregon pricing benchmarks, then comes down 20–30%
-                from the median — because a fair price shouldn&apos;t only be available to people who know how to
-                negotiate.
+                from the median{tripFeeWaived ? " — and right now the trip fee is waived on top of that" : ""} —
+                because a fair price shouldn&apos;t only be available to people who know how to negotiate.
               </p>
             </Reveal>
 

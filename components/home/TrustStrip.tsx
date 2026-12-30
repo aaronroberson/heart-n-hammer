@@ -2,39 +2,45 @@
 
 import { Counter } from "@/components/ui/Counter"
 import { Reveal } from "@/components/ui/Reveal"
+import { tripFeeWaived } from "@/config/pricing"
 
-const ITEMS = [
-  {
-    value: "20–30%",
-    raw: null,
-    label: "below typical Oregon pricing, baked into every estimate",
-  },
-  {
-    value: "17",
-    raw: 17,
-    suffix: "",
-    label: "handyman services — repairs, installs, carpentry and seasonal work",
-  },
-  {
-    value: "6",
-    raw: 6,
-    suffix: " days",
-    label: "a week, Sunday to Friday, 10 AM – 6 PM Pacific",
-  },
-  {
-    value: "0",
-    raw: 0,
-    suffix: "",
-    label: "surprise invoices — every line item is shown before you book",
-  },
-]
+function trustItems() {
+  return [
+    {
+      value: "20–30%",
+      raw: null,
+      label: tripFeeWaived
+        ? "below typical Oregon pricing, plus the trip fee waived"
+        : "below typical Oregon pricing, baked into every estimate",
+    },
+    {
+      value: "17",
+      raw: 17,
+      suffix: "",
+      label: "handyman services — repairs, installs, carpentry and seasonal work",
+    },
+    {
+      value: "6",
+      raw: 6,
+      suffix: " days",
+      label: "a week, Sunday to Friday, 10 AM – 6 PM Pacific",
+    },
+    {
+      value: "0",
+      raw: 0,
+      suffix: "",
+      label: "surprise invoices — every line item is shown before you book",
+    },
+  ]
+}
 
 export function TrustStrip() {
+  const items = trustItems()
   return (
     <section aria-label="Why homeowners choose Heart & Hammer" className="section-light border-b border-ink/10 bg-mist">
       <div className="container-x py-12 sm:py-16">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
-          {ITEMS.map((item, i) => (
+          {items.map((item, i) => (
             <Reveal
               key={item.label}
               delay={i * 0.07}

@@ -8,13 +8,13 @@ import { ScrollStory } from "@/components/home/ScrollStory"
 import { Testimonials } from "@/components/home/Testimonials"
 import { TrustStrip } from "@/components/home/TrustStrip"
 import { JsonLd } from "@/components/seo/JsonLd"
+import { tripFeeWaived } from "@/config/pricing"
 import { featuredServices } from "@/data/services"
 import { buildMetadata, servicesCatalogJsonLd } from "@/lib/seo"
 
 export const metadata = buildMetadata({
   title: "Portland Handyman | Heart & Hammer Handyman Services",
-  description:
-    "Portland handyman for repairs, drywall, gutters, TV mounting and more. Instant online estimates, 20–30% below typical Oregon pricing.",
+  description: `Portland handyman for repairs, drywall, gutters, TV mounting and more. Instant online estimates, 20–30% below typical Oregon pricing${tripFeeWaived ? " with the trip fee waived" : ""}.`,
   path: "/",
 })
 

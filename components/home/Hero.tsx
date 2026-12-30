@@ -7,6 +7,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import { Icon } from "@/components/brand/Icons"
 import { LogoMark } from "@/components/brand/Logo"
 import { Magnetic } from "@/components/ui/Magnetic"
+import { tripFeeWaived } from "@/config/pricing"
 import { img } from "@/lib/images"
 
 const LINE_ONE = ["Fixed", "right."]
@@ -146,7 +147,9 @@ export function Hero() {
         >
           <span className="inline-flex items-center gap-2">
             <Icon name="shield" size={17} className="text-ember" />
-            20–30% below the Oregon median — every job
+            {tripFeeWaived
+              ? "20–30% below the Oregon median — plus trip fee waived"
+              : "20–30% below the Oregon median — every job"}
           </span>
           <span className="inline-flex items-center gap-2">
             <Icon name="clock" size={17} className="text-ember" />

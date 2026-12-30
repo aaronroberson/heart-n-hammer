@@ -5,31 +5,42 @@ import { motion, useReducedMotion } from "framer-motion"
 import { Icon } from "@/components/brand/Icons"
 import { Magnetic } from "@/components/ui/Magnetic"
 import { Reveal } from "@/components/ui/Reveal"
+import { tripFeeStandard, tripFeeWaived } from "@/config/pricing"
 
 const SAMPLE = {
   service: "Gutter cleaning & repair",
   scope: "150 ft · typical condition",
   median: 380,
-  price: 285,
-  percent: 25,
-  savings: 95,
-  items: [
-    { label: "Labor", detail: "2.5 hrs on site", amount: 201 },
-    { label: "Materials & supplies", detail: "Sealant, hangers, fasteners", amount: 35 },
-    { label: "Trip & minimum fee", detail: "Portland metro", amount: 49 },
-  ],
+  labor: 201,
+  materials: 35,
 }
-
-const BULLETS = [
-  "Real Oregon benchmarks, not made-up numbers",
-  "Line-by-line breakdown — labor, materials, trip fee",
-  "Always 20–30% below the typical median",
-  "No account, no phone number, no pressure",
-]
 
 export function CalculatorTeaser() {
   const reduce = useReducedMotion()
-  const ratio = SAMPLE.price / SAMPLE.median
+  const sampleTrip = tripFeeWaived ? 0 : tripFeeStandard
+  const samplePrice = SAMPLE.labor + SAMPLE.materials + sampleTrip
+  const sampleSavings = SAMPLE.median - samplePrice
+  const samplePercent = Math.round((sampleSavings / SAMPLE.median) * 100)
+  const ratio = samplePrice / SAMPLE.median
+  const sampleItems = [
+    { label: "Labor", detail: "2.5 hrs on site", amount: SAMPLE.labor },
+    { label: "Materials & supplies", detail: "Sealant, hangers, fasteners", amount: SAMPLE.materials },
+    {
+      label: tripFeeWaived ? "Trip & minimum fee (waived)" : "Trip & minimum fee",
+      detail: tripFeeWaived ? `Portland metro · normally $${tripFeeStandard}, waived` : "Portland metro",
+      amount: sampleTrip,
+    },
+  ]
+  const bullets = [
+    "Real Oregon benchmarks, not made-up numbers",
+    tripFeeWaived
+      ? "Line-by-line breakdown — labor, materials, waived trip fee"
+      : "Line-by-line breakdown — labor, materials, trip fee",
+    tripFeeWaived
+      ? "20–30% below the median, plus the trip fee waived"
+      : "Always 20–30% below the typical median",
+    "No account, no phone number, no pressure",
+  ]
 
   return (
     <section className="section-dark grain py-24 sm:py-32" aria-labelledby="calculator-teaser-heading">
@@ -50,13 +61,13 @@ export function CalculatorTeaser() {
             </h2>
             <p className="lead mt-5 max-w-lg">
               Answer a few questions about the job, see a transparent range built on real Portland-area pricing — and
-              keep 20–30% off the typical median.
+              keep 20–30% off the typical median{tripFeeWaived ? ", with the trip fee waived on top." : "."}
             </p>
           </Reveal>
 
           <Reveal delay={0.1}>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-              {BULLETS.map((b) => (
+              {bullets.map((b) => (
                 <li key={b} className="flex items-start gap-2.5 text-[0.93rem] text-mist/75">
                   <Icon name="check" size={17} className="mt-0.5 shrink-0 text-ember" />
                   {b}
@@ -118,7 +129,7 @@ export function CalculatorTeaser() {
                     <div className="mb-1.5 flex items-baseline justify-between text-[0.82rem]">
                       <span className="font-medium text-mist">Heart &amp; Hammer</span>
                       <span className="font-display text-[1.45rem] font-semibold leading-none tracking-[-0.02em] text-ember">
-                        ${SAMPLE.price}
+                        ${samplePrice}
                       </span>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-pill bg-mist/10">
@@ -141,20 +152,35 @@ export function CalculatorTeaser() {
                     viewport={{ once: true, amount: 0.6 }}
                     transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.55 }}
                   >
-                    You save ${SAMPLE.savings} · {SAMPLE.percent}% below median
+                    You save ${sampleSavings} · {samplePercent}% below median
                   </motion.span>
                   <span className="text-[0.72rem] text-mist/40">Illustrative sample numbers</span>
                 </div>
 
                 <div className="mt-6 divide-y divide-mist/10 border-t border-mist/10">
-                  {SAMPLE.items.map((item) => (
+                  {sampleItems.map((item) => (
                     <div key={item.label} className="flex items-center justify-between gap-4 py-3">
                       <div>
                         <p className="text-[0.9rem] font-medium text-mist/90">{item.label}</p>
                         <p className="text-[0.76rem] text-mist/45">{item.detail}</p>
                       </div>
-                      <span className="font-display text-[1.05rem] font-semibold tabular-nums text-mist">
-                        ${item.amount}
+                      <span
+                        className={
+                          tripFeeWaived && item.label.startsWith("Trip")
+                            ? "font-display text-[1.05rem] font-semibold tabular-nums text-ember-bright"
+                            : "font-display text-[1.05rem] font-semibold tabular-nums text-mist"
+                        }
+                      >
+                        {tripFeeWaived && item.label.startsWith("Trip") ? (
+                          <>
+                            <span className="mr-2 text-[0.8rem] font-normal text-mist/35 line-through">
+                              ${tripFeeStandard}
+                            </span>
+                            $0
+                          </>
+                        ) : (
+                          `$${item.amount}`
+                        )}
                       </span>
                     </div>
                   ))}

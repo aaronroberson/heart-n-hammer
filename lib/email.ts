@@ -231,15 +231,21 @@ function servicesTable(quote: QuoteResult): string {
 
 function quoteTable(quote: QuoteResult): string {
   const rows = quote.lineItems
-    .map(
-      (item) => `<tr>
+    .map((item) => {
+      const waivedTrip = item.id === "trip" && quote.tripFee?.waived
+      const label = `${escapeHtml(item.label)}${waivedTrip ? " — waived" : ""}`
+      const amount =
+        waivedTrip && quote.tripFee && quote.tripFee.standard > 0
+          ? `<span style="font-size:12px;font-weight:400;color:${C.stone};text-decoration:line-through;">${formatUsd(quote.tripFee.standard)}</span> ${formatUsd(item.amount)}`
+          : formatUsd(item.amount)
+      return `<tr>
       <td style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:14px;color:${C.ink};">
-        <strong style="font-weight:700;">${escapeHtml(item.label)}</strong><br />
+        <strong style="font-weight:700;">${label}</strong><br />
         <span style="font-size:12px;color:${C.stone};">${escapeHtml(item.detail)}</span>
       </td>
-      <td align="right" style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:15px;font-weight:700;color:${C.ink};white-space:nowrap;vertical-align:top;">${formatUsd(item.amount)}</td>
-    </tr>`,
-    )
+      <td align="right" style="padding:10px 0;border-bottom:1px solid ${C.line};font-size:15px;font-weight:700;color:${C.ink};white-space:nowrap;vertical-align:top;">${amount}</td>
+    </tr>`
+    })
     .join("")
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 18px 0;">${rows}</table>`
 }
@@ -254,6 +260,11 @@ function priceBlock(quote: QuoteResult): string {
           <span style="text-decoration:line-through;color:${C.stone};">Typical Oregon median ${formatUsd(quote.oregon.median)}</span>
           &nbsp;→&nbsp; you save <strong style="color:${C.emberDeep};">${formatUsd(quote.savings.amount)} (${quote.savings.percent}%)</strong>
         </p>
+        ${
+          quote.tripFee?.waived
+            ? `<p style="margin:8px 0 0 0;font-size:12px;font-weight:700;color:${C.emberDeep};">Trip fee waived — ${formatUsd(quote.tripFee.standard)} off this visit</p>`
+            : ""
+        }
       </td>
     </tr>
   </table>`

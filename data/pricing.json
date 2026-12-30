@@ -6,6 +6,7 @@
     "note": "Oregon/Portland-area benchmarks used to estimate typical retail pricing. Figures are estimates, not quotes, and are labelled as such throughout the site. Edit medians here to keep the estimator current.",
     "laborRate": 85,
     "tripFee": 49,
+    "tripFeeWaived": false,
     "minimumHours": 1
   },
   "services": {

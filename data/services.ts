@@ -1,4 +1,5 @@
 import pricingJson from "./pricing.json"
+import { tripFeeStandard, tripFeeWaived } from "@/config/pricing"
 
 export type CategorySlug =
   | "repairs"
@@ -911,7 +912,9 @@ export function servicesInCategory(cat: CategorySlug): Service[] {
 export const generalFaqs: ServiceFaq[] = [
   {
     q: "How does your pricing work?",
-    a: "We benchmark every job against typical Oregon prices, then charge 20–30% less. Use the instant estimator for a real range in about a minute. Final price is confirmed after we see the job.",
+    a: tripFeeWaived
+      ? "We benchmark every job against typical Oregon prices, then charge 20–30% less — and the trip fee is currently waived on every estimate. Use the instant estimator for a real range in about a minute. Final price is confirmed after we see the job."
+      : "We benchmark every job against typical Oregon prices, then charge 20–30% less. Use the instant estimator for a real range in about a minute. Final price is confirmed after we see the job.",
   },
   {
     q: "Is the online estimate a firm price?",
@@ -978,7 +981,9 @@ export const values = [
   },
   {
     title: "Fair pricing",
-    body: "Oregon benchmarks, published line items, and a 20–30% discount baked in — not a 'deal' that disappears at invoicing.",
+    body: tripFeeWaived
+      ? "Oregon benchmarks, published line items, a 20–30% discount baked in, and the trip fee waived — not a 'deal' that disappears at invoicing."
+      : "Oregon benchmarks, published line items, and a 20–30% discount baked in — not a 'deal' that disappears at invoicing.",
   },
   {
     title: "Craftsmanship",
@@ -1011,7 +1016,16 @@ export interface PricingRow {
 }
 
 export const pricing = pricingJson as unknown as {
-  meta: { region: string; currency: string; updated: string; note: string; laborRate: number; tripFee: number; minimumHours: number }
+  meta: {
+    region: string
+    currency: string
+    updated: string
+    note: string
+    laborRate: number
+    tripFee: number
+    tripFeeWaived?: boolean
+    minimumHours: number
+  }
   services: Record<string, PricingRow>
 }
 
@@ -1021,14 +1035,25 @@ export function priceRow(slug: string): PricingRow {
   return row
 }
 
-/** Lowest Heart & Hammer price (small, simple version of the job, 30% below median). */
-export function fromPrice(slug: string): number {
+/** Standard starting price before any trip-fee waiver (30% below median). */
+export function baseFromPrice(slug: string): number {
   const row = priceRow(slug)
   return Math.round((row.median * 0.7) / 5) * 5
 }
 
+/** Lowest Heart & Hammer price shown on cards — includes an active trip-fee waiver. */
+export function fromPrice(slug: string): number {
+  const base = baseFromPrice(slug)
+  return tripFeeWaived ? Math.max(0, base - tripFeeStandard) : base
+}
+
 export function tierFromPrice(slug: string): string {
   return `$${fromPrice(slug).toLocaleString("en-US")}`
+}
+
+/** Service meta description with the live "from" price (so a waived trip fee is reflected in SEO text). */
+export function serviceMetaDescription(service: Service): string {
+  return service.metaDescription.replace(/from \$\d[\d,]*/, `from ${tierFromPrice(service.slug)}`)
 }
 
 export function categoryList(): { category: Category; items: Service[] }[] {

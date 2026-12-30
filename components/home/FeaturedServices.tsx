@@ -5,6 +5,7 @@ import { Icon } from "@/components/brand/Icons"
 import { Reveal } from "@/components/ui/Reveal"
 import { Magnetic } from "@/components/ui/Magnetic"
 import { Tooltip } from "@/components/ui/Tooltip"
+import { tripFeeWaived } from "@/config/pricing"
 import { featuredServices, priceRow, tierFromPrice, categories } from "@/data/services"
 import { formatUsd } from "@/lib/utils"
 
@@ -42,7 +43,8 @@ export function FeaturedServices() {
                 <Icon name="shield" size={20} className="mt-0.5 shrink-0 text-ember" />
                 <span>
                   Prices on this page start from <strong className="font-semibold text-mist">real Oregon benchmarks</strong>,
-                  then come down 20–30%. No made-up “from” prices, no bait-and-switch.
+                  then come down 20–30%{tripFeeWaived ? ", with the trip fee waived on top" : ""}. No made-up “from”
+                  prices, no bait-and-switch.
                 </span>
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -104,7 +106,8 @@ export function FeaturedServices() {
                               <strong className="block text-mist">From {from}</strong>
                               <span className="mt-1 block text-mist/70">
                                 A small, simple {row.unit.short === "ft" ? "run" : "job"} starts here. Typical Oregon
-                                median is {formatUsd(row.median)} — your exact price is always 20–30% below it.
+                                median is {formatUsd(row.median)} — your exact price is always 20–30% below it
+                                {tripFeeWaived ? ", before the trip fee is waived" : ""}.
                               </span>
                             </>
                           }

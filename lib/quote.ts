@@ -38,8 +38,28 @@ interface PricingRow {
 }
 
 const pricing = pricingJson as unknown as {
-  meta: { region: string; currency: string; updated: string; note: string; laborRate: number; tripFee: number; minimumHours: number }
+  meta: {
+    region: string
+    currency: string
+    updated: string
+    note: string
+    laborRate: number
+    tripFee: number
+    tripFeeWaived?: boolean
+    minimumHours: number
+  }
   services: Record<string, PricingRow>
+}
+
+export interface QuoteTripFee {
+  /** Standard configured trip fee before any waiver (USD). */
+  standard: number
+  /** Trip fee actually charged on the visit. */
+  charged: number
+  /** True when the configured trip fee was waived for this quote. */
+  waived: boolean
+  /** Amount subtracted from the total by the waiver. */
+  waivedAmount: number
 }
 
 export interface QuoteLineItem {
@@ -79,6 +99,8 @@ export interface QuoteResult {
   items: QuoteItem[]
   hours: number
   durationMinutes: number
+  /** Trip-fee breakdown. Optional so older stored leads still type-check; treat missing as standard. */
+  tripFee?: QuoteTripFee
   lineItems: QuoteLineItem[]
   price: { amount: number }
   oregon: { median: number; low: number; high: number; region: string }
@@ -236,6 +258,24 @@ function ratePosition(rate: number): string {
   return rate <= 0.225 ? "near the bottom" : rate >= 0.275 ? "near the top" : "in the middle"
 }
 
+/** Split a waiver across services proportionally so item prices sum exactly to the total. */
+function allocateWaiver(basePrices: number[], targetTotal: number): number[] {
+  const totalBase = basePrices.reduce((sum, p) => sum + p, 0)
+  if (totalBase <= 0 || targetTotal >= totalBase) return basePrices
+  const target = Math.max(0, targetTotal)
+  const exact = basePrices.map((p) => (p / totalBase) * target)
+  const floors = exact.map((v) => Math.floor(v))
+  let remainder = target - floors.reduce((sum, v) => sum + v, 0)
+  const order = exact
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac)
+  for (let k = 0; k < order.length && remainder > 0; k++, remainder--) {
+    const idx = order[k]!.i
+    floors[idx] = floors[idx]! + 1
+  }
+  return floors
+}
+
 function buildRationale(core: ServiceCore, input: QuoteEngineInput, materialsLine: number): string[] {
   return [
     `${core.hours} ${pluralize(core.hours, "hour")} of on-site time for ${core.inputs.quantity.toLocaleString("en-US")} ${core.inputs.unitLabel} (${CONDITION_LABEL[input.condition]}, ${ACCESS_LABEL[input.access]}).`,
@@ -259,17 +299,32 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
 
   const hours = roundQuarter(cores.reduce((sum, core) => sum + core.hours, 0))
   const totalMedian = cores.reduce((sum, core) => sum + core.median, 0)
-  const price = cores.reduce((sum, core) => sum + core.price, 0)
   const rangeLow = cores.reduce((sum, core) => sum + core.rangeLow, 0)
   const rangeHigh = cores.reduce((sum, core) => sum + core.rangeHigh, 0)
+
+  // 4. Trip fee — one per visit. When meta.tripFeeWaived is enabled, the configured
+  // fee is removed from the total (the pre-waiver service subtotal stays in the
+  // 20–30% band). Each service's share of the waiver is allocated proportionally
+  // so item prices and line items still sum exactly to the quoted total.
+  const standardTripFee = Math.max(0, meta.tripFee)
+  const baseTotal = cores.reduce((sum, core) => sum + core.price, 0)
+  const waivedAmount = meta.tripFeeWaived ? Math.min(standardTripFee, baseTotal) : 0
+  const tripWaived = waivedAmount > 0
+  const chargedTripFee = standardTripFee - waivedAmount
+  const price = baseTotal - waivedAmount
+
   const savingsAmount = totalMedian - price
   const savingsPercent = totalMedian > 0 ? Math.round((savingsAmount / totalMedian) * 100) : 0
-  // Each service sits inside the 20–30% band, so the combined total does too.
   const discountRate = totalMedian > 0 ? savingsAmount / totalMedian : 0
+  // Pre-waiver savings — these are the numbers guaranteed to sit inside the 20–30% band.
+  const baseSavingsAmount = totalMedian - baseTotal
+  const baseSavingsPercent = totalMedian > 0 ? Math.round((baseSavingsAmount / totalMedian) * 100) : 0
+  const baseDiscountRate = totalMedian > 0 ? baseSavingsAmount / totalMedian : 0
 
-  // 4. Line items — one trip fee for the whole visit; labor absorbs the difference so
-  // they sum exactly to the quoted price.
-  const tripFee = meta.tripFee
+  // 5. Line items — labor absorbs the difference so they sum exactly to the quoted total.
+  // A waived trip fee is removed from the total and shown as $0 on the trip line.
+  const tripFee = chargedTripFee
+  const regionShort = meta.region.split(" (")[0]
   const rawMaterials =
     input.materials === "we-supply" ? cores.reduce((sum, core) => sum + core.materialsSuppliedCost, 0) : 0
   const materialsLine = Math.min(rawMaterials, Math.max(0, price - tripFee - 20))
@@ -304,43 +359,64 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
     {
       id: "trip",
       label: "Trip & minimum fee",
-      detail: multi
-        ? `${meta.region.split(" (")[0]} · one visit, one trip fee — covers drive, setup and a ${meta.minimumHours}-hour minimum`
-        : `${meta.region.split(" (")[0]} · covers drive, setup and a ${meta.minimumHours}-hour minimum`,
+      detail: tripWaived
+        ? `${regionShort} · ${multi ? "one visit, " : ""}trip fee waived this visit (normally ${formatUsd(standardTripFee)}) — drive, setup and a ${meta.minimumHours}-hour minimum included`
+        : multi
+          ? `${regionShort} · one visit, one trip fee — covers drive, setup and a ${meta.minimumHours}-hour minimum`
+          : `${regionShort} · covers drive, setup and a ${meta.minimumHours}-hour minimum`,
       amount: tripFee,
-      tooltip: multi
-        ? "A single flat fee for the whole visit — driving to your home, setting up and our minimum visit commitment. It's included in the total below, not added on top."
-        : "Flat fee that covers driving to your home, setting up and our minimum visit commitment. It's included in the total below — not added on top.",
+      tooltip: tripWaived
+        ? "Trip fees are waived for this visit. The flat fee that normally covers driving to your home, setup and our minimum visit commitment has been removed from your total."
+        : multi
+          ? "A single flat fee for the whole visit — driving to your home, setting up and our minimum visit commitment. It's included in the total below, not added on top."
+          : "Flat fee that covers driving to your home, setting up and our minimum visit commitment. It's included in the total below — not added on top.",
     },
   ]
 
-  // 5. Plain-English rationale.
+  // 6. Plain-English rationale.
+  const waiverLine = tripWaived
+    ? `Trip fee of ${formatUsd(waivedAmount)} waived for this visit — you save ${formatUsd(savingsAmount)} (${savingsPercent}%) off the Oregon median overall.`
+    : null
   const rationale: string[] = multi
     ? [
         ...cores.map(
           (core) =>
             `${core.service.name}: ${core.hours} ${pluralize(core.hours, "hour")} on site for ${core.inputs.quantity.toLocaleString("en-US")} ${core.inputs.unitLabel} (${CONDITION_LABEL[input.condition]}, ${ACCESS_LABEL[input.access]}), Oregon median ${formatUsd(core.median)}.`,
         ),
-        `${cores.length} services bundled into one visit with a single trip fee — combined Oregon median ${formatUsd(totalMedian)}${urgencyNote(input.urgency)}.`,
+        tripWaived
+          ? `${cores.length} services bundled into one visit with the trip fee waived — combined Oregon median ${formatUsd(totalMedian)}${urgencyNote(input.urgency)}.`
+          : `${cores.length} services bundled into one visit with a single trip fee — combined Oregon median ${formatUsd(totalMedian)}${urgencyNote(input.urgency)}.`,
         input.materials === "we-supply"
           ? `Materials estimated at ${formatUsd(materialsLine)} across the visit; standard supplies are included.`
           : "You're supplying the materials, so the median benchmarks and your price come down accordingly.",
-        `${savingsPercent}% below the combined Oregon median — this ${discountDescriptor(discountRate)} sits ${ratePosition(discountRate)} of our 20–30% savings band.`,
+        `${baseSavingsPercent}% below the combined Oregon median — this ${discountDescriptor(baseDiscountRate)} sits ${ratePosition(baseDiscountRate)} of our 20–30% savings band.`,
+        ...(waiverLine ? [waiverLine] : []),
       ]
-    : buildRationale(primary, input, materialsLine)
+    : [...buildRationale(primary, input, materialsLine), ...(waiverLine ? [waiverLine] : [])]
 
   const durationMinutes = clamp(Math.ceil((hours * 60) / 30) * 30, 30, 300)
 
-  const items: QuoteItem[] = cores.map((core) => ({
-    service: core.service,
-    inputs: core.inputs,
-    hours: core.hours,
-    price: core.price,
-    oregon: { median: core.median, low: core.rangeLow, high: core.rangeHigh },
-    savings: { amount: core.savingsAmount, percent: core.savingsPercent },
-    discountRate: core.discountRate,
-    scopeNote: core.scopeNote,
-  }))
+  const effectivePrices = allocateWaiver(
+    cores.map((core) => core.price),
+    price,
+  )
+  const items: QuoteItem[] = cores.map((core, i) => {
+    const itemPrice = effectivePrices[i] ?? core.price
+    const itemSavings = core.median - itemPrice
+    return {
+      service: core.service,
+      inputs: core.inputs,
+      hours: core.hours,
+      price: itemPrice,
+      oregon: { median: core.median, low: core.rangeLow, high: core.rangeHigh },
+      savings: {
+        amount: itemSavings,
+        percent: core.median > 0 ? Math.round((itemSavings / core.median) * 100) : core.savingsPercent,
+      },
+      discountRate: tripWaived && core.median > 0 ? itemSavings / core.median : core.discountRate,
+      scopeNote: core.scopeNote,
+    }
+  })
 
   return {
     reference: reference ?? makeReference(),
@@ -359,6 +435,12 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
     items,
     hours,
     durationMinutes,
+    tripFee: {
+      standard: standardTripFee,
+      charged: chargedTripFee,
+      waived: tripWaived,
+      waivedAmount,
+    },
     lineItems,
     price: { amount: price },
     oregon: { median: totalMedian, low: rangeLow, high: rangeHigh, region: meta.region },
@@ -368,10 +450,12 @@ export function computeQuote(input: QuoteEngineInput, reference?: string): Quote
     tooltips: {
       oregonMedian:
         "What a typical Portland-area company would charge for the same scope. Built from Oregon pricing benchmarks stored in our pricing table and scaled to your job's size, condition, access and timing.",
-      heartAndHammer:
-        "Your Heart & Hammer price: the Oregon median multiplied by (1 − discount). The discount is always between 20% and 30% — bigger, more complex jobs sit closer to 20%.",
-      savings:
-        "Your savings versus the typical Oregon median — in dollars and as a percentage. Every quote is held inside the 20–30% band.",
+      heartAndHammer: tripWaived
+        ? "Your Heart & Hammer price starts from the Oregon median multiplied by (1 − discount), with the discount held between 20% and 30%. For this visit the trip fee has been waived, so your total is even lower."
+        : "Your Heart & Hammer price: the Oregon median multiplied by (1 − discount). The discount is always between 20% and 30% — bigger, more complex jobs sit closer to 20%.",
+      savings: tripWaived
+        ? "Your savings versus the typical Oregon median — your standard 20–30% discount plus the waived trip fee."
+        : "Your savings versus the typical Oregon median — in dollars and as a percentage. Every quote is held inside the 20–30% band.",
     },
     disclaimers: [...QUOTE_DISCLAIMERS],
     generatedBy: "deterministic-engine",
@@ -385,9 +469,15 @@ function urgencyNote(urgency: Urgency): string {
   return " (same-day / emergency scheduling included)"
 }
 
-/** Guarantee the 20–30% band. Exposed for tests and the adapter boundary. */
+/**
+ * Guarantee the 20–30% band. Exposed for tests and the adapter boundary.
+ * When a trip fee is waived, the band is checked on the pre-waiver subtotal
+ * (`price + waivedAmount`); the waiver itself is an extra, clearly itemized saving.
+ */
 export function assertDiscountBand(quote: QuoteResult): boolean {
-  const pct = (quote.oregon.median - quote.price.amount) / quote.oregon.median
+  const waived = quote.tripFee?.waived ? quote.tripFee.waivedAmount : 0
+  const standardPrice = quote.price.amount + waived
+  const pct = (quote.oregon.median - standardPrice) / quote.oregon.median
   return pct >= 0.2 - 1e-9 && pct <= 0.3 + 1e-9
 }
 
@@ -446,6 +536,7 @@ async function freebuffNarrative(quote: QuoteResult): Promise<string[] | null> {
       oregonMedian: quote.oregon.median,
       price: quote.price.amount,
       savings: quote.savings,
+      tripFee: quote.tripFee,
       description: quote.inputs.description,
     })
     const res = await fetch(cfg.apiUrl, {

@@ -114,8 +114,8 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 - **Step 1 — Scope (multi-select):** plain-English description field matched deterministically against all 17 services (`lib/service-match.ts`). Every matched service is added at once as a toggleable "Included" card; services can also be added/removed from the centred Floating UI service dialog (search by name or symptom, grouped by category, focus-trapped) or the popular-job shortcuts. A "In this estimate · N services" summary lists removable chips with **one visit · one trip fee**, and the **Continue with N services** CTA advances to details. If nothing matches, the helper suggests naming the part.
 - **Step 2 — Details (per service, in sequence):** renders each selected service in order ("Service 1 of N", "Service 2 of N"…) with its own quantity stepper and unit hints, followed by shared radio cards for materials / condition / access / urgency, optional description (600 chars, prefilled from the plain-English field), and optional photo resized client-side on a canvas to ≤ ~2 MB JPEG and sent with the lead + owner email.
 - **Step 3 — Email gate:** summary of every service + quantity (combined Oregon median for multi-service jobs), validated email (required), optional name/phone, required consent checkbox, hidden `honeypot` field. Submission is validated again with the shared Zod schema (`items: [{service, quantity}]`; the legacy single `{service, quantity}` payload is still accepted) and posted to `POST /api/quote`.
-- **Step 4 — Quote reveal:** mask-and-lift count-up total, savings chip, struck Oregon median bar vs. scaled Heart & Hammer bar, a "Services in this visit" breakdown when multiple services are included, tooltipped line items (labor, materials, trip/minimum — one trip fee per visit), rationale bullets, disclaimers, delivery status.
-- **Live estimate sidebar (≥1200px):** sticky right-hand column showing matched/selected services with "from" prices, combined Oregon median and Heart & Hammer starting total, plus trust points (20–30% below median, itemized, no account, Sun–Fri hours, locally owned). Updates live as the description changes and hides on the quote reveal screen.
+- **Step 4 — Quote reveal:** mask-and-lift count-up total, savings chip, struck Oregon median bar vs. scaled Heart & Hammer bar, a "Services in this visit" breakdown when multiple services are included, tooltipped line items (labor, materials, trip/minimum — one trip fee per visit, or $0 with a struck standard fee when the trip fee is waived), rationale bullets, disclaimers, delivery status.
+- **Live estimate sidebar (≥1200px):** sticky right-hand column showing matched/selected services with "from" prices, combined Oregon median and Heart & Hammer starting total, plus trust points (20–30% below median, itemized, no account, Sun–Fri hours, locally owned). Updates live as the description changes and hides on the quote reveal screen. When the trip fee is waived, the starting total and copy reflect the waiver.
   - If e-mail delivery fails or Resend isn't configured, the quote is still saved and the UI says **"We saved your quote."** with a **Retry sending email** button (`POST /api/quote/[reference]`).
 - **Booking panel:** calendar loads one month at a time from `GET /api/availability?month=YYYY-MM&minutes=N`; available days open a Floating UI slot popover listing bookable start–end ranges. Confirming posts to `POST /api/book`, which rejects double-bookings and returns a friendly conflict message (the calendar refreshes). Success shows a restrained confirmation with date, time, references, and `.ics` note.
 
@@ -123,7 +123,16 @@ Radii: `rounded-pill`, `rounded-card` (1.5rem), `rounded-arch`, `rounded-soft`. 
 
 ## Pricing engine
 
-All benchmarks live in [`data/pricing.json`](data/pricing.json) with a typed `PricingRow` shape in `data/services.ts` (`median`, `medianLow`, `medianHigh`, `unit` {label, short, min, max, step, default}, `baseHours`, `hoursPerExtraUnit`, `minHours`, `materials`, `scopeNote`) plus `meta` (`laborRate`, `tripFee`, `minimumHours`, `updated`, `region`).
+All benchmarks live in [`data/pricing.json`](data/pricing.json) with a typed `PricingRow` shape in `data/services.ts` (`median`, `medianLow`, `medianHigh`, `unit` {label, short, min, max, step, default}, `baseHours`, `hoursPerExtraUnit`, `minHours`, `materials`, `scopeNote`) plus `meta` (`laborRate`, `tripFee`, `tripFeeWaived`, `minimumHours`, `updated`, `region`).
+
+### Waiving the trip fee
+
+Set `meta.tripFeeWaived` to `true` in `data/pricing.json` to run a free/waived trip-fee promotion (default `false`; rebuild to apply, since pricing is part of the statically rendered pages).
+
+- The configured `meta.tripFee` is removed **once per visit** from the quote total. The trip line item shows **$0** with a struck-through standard fee and a "Waived" chip (customer/owner emails show the same).
+- Service prices are still computed first into the normal 20–30% below-median band; the waiver is applied on top. `quote.tripFee` records `{ standard, charged, waived, waivedAmount }`, and per-service `quote.items[].price` is allocated proportionally so item prices, line items and the total all reconcile exactly.
+- `assertDiscountBand` checks the pre-waiver subtotal (`price + waivedAmount`) so the base pricing promise stays verified; the effective savings chip and rationale show the extra waiver savings and explain it explicitly.
+- Starting "from" prices (`fromPrice` / `tierFromPrice`, sidebar, service cards, JSON-LD `lowPrice`) and the estimator, quote, email and marketing copy switch to waiver-aware wording automatically via `config/pricing.ts` (`tripFeeStandard`, `tripFeeWaived`, `tripFeeCharged`). Stored quotes created before the toggle remain valid (missing `tripFee` is treated as standard).
 
 `lib/quote.ts` (server-only) computes the authoritative estimate deterministically:
 
@@ -132,8 +141,9 @@ All benchmarks live in [`data/pricing.json`](data/pricing.json) with a typed `Pr
 3. **Discount `d`** from complexity: simpler jobs land near **0.30**, larger/complex jobs near **0.20** — always inside `[0.20, 0.30]`, enforced again by `assertDiscountBand`.
 4. **Heart & Hammer price** = `round(median × (1 − d))`, clamped to `[ceil(median×0.7), floor(median×0.8)]`.
 5. **Multi-service jobs:** each service is priced independently into `quote.items[]` within its own `[0.20, 0.30]` band; totals sum prices/medians/hours, and **one** trip fee is charged for the visit (labor absorbs the difference). `service`/`inputs`/`scopeNote` retain the first service for backward compatibility with stored leads.
-6. **Line items** (labor, materials, trip/minimum fee) are allocated so they sum **exactly** to the price.
-7. **Duration** (for booking) = combined billable hours rounded up to 30 minutes, clamped 30–300 minutes, so a multi-service visit books one contiguous slot.
+6. **Trip-fee waiver (optional):** if `meta.tripFeeWaived` is `true`, the single trip fee is subtracted from the total and the trip line shows $0 (waived). Service prices before the waiver remain in the 20–30% band; effective prices/savings are allocated proportionally so `items`, `lineItems` and `price` still sum exactly. See [Waiving the trip fee](#waiving-the-trip-fee).
+7. **Line items** (labor, materials, trip/minimum fee) are allocated so they sum **exactly** to the price.
+8. **Duration** (for booking) = combined billable hours rounded up to 30 minutes, clamped 30–300 minutes, so a multi-service visit books one contiguous slot.
 
 Disclaimers are generated with the engine; the first is always: *"This is an estimate. Final price is confirmed after review."*
 

@@ -72,6 +72,8 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
   const items = quote.items ?? []
   const multi = items.length > 1
   const serviceLabel = quoteServiceLabel(quote)
+  const tripWaived = Boolean(quote.tripFee?.waived)
+  const tripStandard = quote.tripFee?.standard ?? 0
 
   return (
     <div ref={sectionRef} tabIndex={-1} className="outline-none">
@@ -90,8 +92,8 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
             <h2 className="mt-4 text-display-md text-mist">Here&apos;s your number.</h2>
             <p className="mt-4 max-w-xl text-[0.98rem] leading-relaxed text-mist/65">
               {multi
-                ? `${items.length} services, one visit and one trip fee. Each service is priced below, then combined into your total — built from real Oregon benchmarks, held 20–30% below the typical median, and itemized so you can see exactly where every dollar goes.`
-                : `${quote.scopeNote} Built from real Oregon benchmarks, held 20–30% below the typical median, and itemized so you can see exactly where every dollar goes.`}
+                ? `${items.length} services, one visit${tripWaived ? " with the trip fee waived" : " and one trip fee"}. Each service is priced below, then combined into your total — built from real Oregon benchmarks, held 20–30% below the typical median${tripWaived ? ", plus your waived trip fee" : ""}, and itemized so you can see exactly where every dollar goes.`
+                : `${quote.scopeNote} Built from real Oregon benchmarks, held 20–30% below the typical median${tripWaived ? ", with the trip fee waived" : ""}, and itemized so you can see exactly where every dollar goes.`}
             </p>
           </motion.div>
 
@@ -347,6 +349,12 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
                   )
                 })}
               </ul>
+              {tripWaived ? (
+                <p className="mt-3 flex items-center gap-2 text-[0.8rem] text-mist/55">
+                  <Icon name="spark" size={14} className="shrink-0 text-ember" />
+                  Trip fee waived — {formatUsd(tripStandard)} off this visit.
+                </p>
+              ) : null}
             </motion.div>
           ) : null}
 
@@ -372,8 +380,13 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
                       />
                     </span>
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-[0.95rem] font-semibold text-mist">
+                      <p className="flex flex-wrap items-center gap-1.5 text-[0.95rem] font-semibold text-mist">
                         {item.label}
+                        {item.id === "trip" && tripWaived ? (
+                          <span className="rounded-full border border-ember/40 bg-ember/15 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-ember-bright">
+                            Waived
+                          </span>
+                        ) : null}
                         <Tooltip content={item.tooltip} placement="top-start">
                           <button
                             type="button"
@@ -387,9 +400,22 @@ export function QuoteReveal({ quote, delivery: deliveryProp, email, initialBooki
                       <p className="mt-0.5 text-[0.8rem] leading-relaxed text-mist/50">{item.detail}</p>
                     </div>
                   </div>
-                  <span className="shrink-0 font-display text-[1.15rem] font-semibold tabular-nums leading-none tracking-[-0.02em] text-mist">
-                    {formatUsd(item.amount)}
-                  </span>
+                  {item.id === "trip" && tripWaived ? (
+                    <span className="flex shrink-0 items-baseline gap-2 font-display tabular-nums tracking-[-0.02em]">
+                      {tripStandard > 0 ? (
+                        <span className="text-[0.9rem] font-medium text-mist/35 line-through decoration-mist/35">
+                          {formatUsd(tripStandard)}
+                        </span>
+                      ) : null}
+                      <span className="text-[1.15rem] font-semibold leading-none text-ember-bright">
+                        {formatUsd(item.amount)}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="shrink-0 font-display text-[1.15rem] font-semibold tabular-nums leading-none tracking-[-0.02em] text-mist">
+                      {formatUsd(item.amount)}
+                    </span>
+                  )}
                 </motion.li>
               ))}
             </ul>

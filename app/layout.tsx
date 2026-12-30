@@ -9,6 +9,7 @@ import { Nav } from "@/components/layout/Nav"
 import { PointerFX } from "@/components/layout/PointerFX"
 import { SmoothScroll } from "@/components/layout/SmoothScroll"
 import { JsonLd } from "@/components/seo/JsonLd"
+import { tripFeeWaived } from "@/config/pricing"
 import { site } from "@/config/site"
 import { localBusinessJsonLd, webSiteJsonLd } from "@/lib/seo"
 
@@ -26,8 +27,7 @@ const inter = Inter({
 })
 
 const HOME_TITLE = "Portland Handyman | Heart & Hammer Handyman Services"
-const HOME_DESCRIPTION =
-  "Portland handyman for repairs, drywall, gutters, TV mounting and more. Instant online estimates, 20–30% below typical Oregon pricing."
+const HOME_DESCRIPTION = `Portland handyman for repairs, drywall, gutters, TV mounting and more. Instant online estimates, 20–30% below typical Oregon pricing${tripFeeWaived ? " with the trip fee waived" : ""}.`
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),

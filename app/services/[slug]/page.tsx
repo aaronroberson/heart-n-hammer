@@ -10,11 +10,14 @@ import { Accordion } from "@/components/ui/Accordion"
 import { Magnetic } from "@/components/ui/Magnetic"
 import { Reveal } from "@/components/ui/Reveal"
 import { Tooltip } from "@/components/ui/Tooltip"
+import { tripFeeWaived } from "@/config/pricing"
 import {
   categories,
+  fromPrice,
   priceRow,
   pricing,
   relatedServices,
+  serviceMetaDescription,
   services,
   servicesBySlug,
   tierFromPrice,
@@ -39,7 +42,7 @@ export async function generateMetadata({ params }: ServicePageProps): Promise<Me
   if (!service) return {}
   return buildMetadata({
     title: service.metaTitle,
-    description: service.metaDescription,
+    description: serviceMetaDescription(service),
     path: `/services/${service.slug}`,
   })
 }
@@ -184,7 +187,7 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
                         Every job, same promise
                       </p>
                       <p className="mt-1 font-display text-[1.28rem] font-medium leading-tight tracking-[-0.02em] text-mist">
-                        20–30% below the Oregon median.
+                        20–30% below the Oregon median{tripFeeWaived ? ", trip fee waived." : "."}
                       </p>
                     </div>
                     <Tooltip
@@ -194,6 +197,9 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
                           <span className="mt-1 block text-mist/70">
                             We benchmark Portland-area pricing, then take 20–30% off the median — more off for
                             straightforward jobs, less for complex ones. Never outside that band.
+                            {tripFeeWaived
+                              ? " Right now the trip fee is waived on top of that and taken off your total."
+                              : ""}
                           </span>
                         </>
                       }
@@ -304,15 +310,18 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
                 What it costs in Portland.
               </h2>
               <p className="lead mt-5 max-w-lg">
-                Start from real {pricing.meta.region} benchmarks, then take 20–30% off the median. Every estimate
-                shows the labor, materials and trip fee that add up to your price.
+                Start from real {pricing.meta.region} benchmarks, then take 20–30% off the median
+                {tripFeeWaived ? ", and we're waiving the trip fee on top" : ""}. Every estimate shows the labor,
+                materials and {tripFeeWaived ? "waived trip fee" : "trip fee"} that add up to your price.
               </p>
 
               <ul className="mt-8 space-y-3.5">
                 {[
-                  "Itemized breakdown — labor, materials and trip fee",
+                  `Itemized breakdown — labor, materials and ${tripFeeWaived ? "waived trip fee" : "trip fee"}`,
                   "More off for straightforward jobs, less for complex ones",
-                  "Always inside the 20–30% band, never outside it",
+                  tripFeeWaived
+                    ? "Always inside the 20–30% band, plus the trip fee waived"
+                    : "Always inside the 20–30% band, never outside it",
                   "Final price confirmed after we review the details",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5 text-[0.95rem] text-mist/75">
@@ -357,7 +366,12 @@ export default async function ServiceDetailPage({ params }: ServicePageProps) {
                   <div className="mt-6 h-2.5 w-full overflow-hidden rounded-pill bg-mist/10" aria-hidden="true">
                     <div className="relative h-full w-full">
                       <span className="absolute inset-y-0 left-0 w-full rounded-pill bg-mist/20" />
-                      <span className="absolute inset-y-0 left-0 w-[72%] rounded-pill bg-gradient-to-r from-ember to-ember-bright" />
+                      <span
+                        className="absolute inset-y-0 left-0 rounded-pill bg-gradient-to-r from-ember to-ember-bright"
+                        style={{
+                          width: `${Math.max(20, Math.round((fromPrice(service.slug) / row.median) * 100))}%`,
+                        }}
+                      />
                     </div>
                   </div>
 

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og"
+import { tripFeeWaived } from "@/config/pricing"
 
 export const alt = "Heart & Hammer Handyman Services — Fixed right. Treated like family. Portland, Oregon."
 export const size = { width: 1200, height: 630 }
@@ -161,7 +162,7 @@ export default async function OpengraphImage() {
               color: "rgba(244,241,234,0.74)",
             }}
           >
-            Instant online estimates · 20–30% below typical Oregon pricing
+            Instant online estimates · 20–30% below typical Oregon pricing{tripFeeWaived ? " · trip fee waived" : ""}
           </div>
         </div>
 

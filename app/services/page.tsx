@@ -5,14 +5,14 @@ import { JsonLd } from "@/components/seo/JsonLd"
 import { Accordion } from "@/components/ui/Accordion"
 import { PageHero, SectionIntro } from "@/components/ui/PageHero"
 import { Reveal } from "@/components/ui/Reveal"
+import { tripFeeWaived } from "@/config/pricing"
 import { categoryList, generalFaqs, priceRow, services, tierFromPrice } from "@/data/services"
 import { buildMetadata, breadcrumbJsonLd, faqJsonLd, servicesCatalogJsonLd } from "@/lib/seo"
 import { formatUsd } from "@/lib/utils"
 
 export const metadata = buildMetadata({
   title: "Handyman Services in Portland, OR | Heart & Hammer",
-  description:
-    "17 handyman services in Portland, OR: drywall repair, gutter cleaning, TV mounting, carpentry and more. Estimates 20–30% below the Oregon median.",
+  description: `17 handyman services in Portland, OR: drywall repair, gutter cleaning, TV mounting, carpentry and more. Estimates 20–30% below the Oregon median${tripFeeWaived ? " with the trip fee waived" : ""}.`,
   path: "/services",
 })
 
@@ -41,7 +41,7 @@ export default function ServicesPage() {
             One handyman. <span className="italic text-ember">Seventeen</span> ways to help.
           </>
         }
-        description="From a dripping faucet to a gutter full of fir needles — every job comes with an upfront price, careful work, and 20–30% off the typical Oregon median."
+        description={`From a dripping faucet to a gutter full of fir needles — every job comes with an upfront price, careful work, and 20–30% off the typical Oregon median${tripFeeWaived ? ", with the trip fee waived" : ""}.`}
       >
         <div className="flex flex-wrap gap-2">
           {groups.map(({ category }) => (

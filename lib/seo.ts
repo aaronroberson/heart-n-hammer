@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { site } from "@/config/site"
 import type { Service, ServiceFaq } from "@/data/services"
-import { fromPrice, pricing } from "@/data/services"
+import { fromPrice, pricing, serviceMetaDescription } from "@/data/services"
 
 export function absoluteUrl(path = "/"): string {
   return `${site.url}${path.startsWith("/") ? path : `/${path}`}`
@@ -136,7 +136,7 @@ export function serviceJsonLd(service: Service): Json {
     "@id": `${absoluteUrl(`/services/${service.slug}`)}#service`,
     name: `${service.name} in Portland, OR`,
     serviceType: service.name,
-    description: service.metaDescription,
+    description: serviceMetaDescription(service),
     url: absoluteUrl(`/services/${service.slug}`),
     provider: { "@id": BUSINESS_ID },
     areaServed: { "@type": "City", name: "Portland", containedInPlace: { "@type": "State", name: "Oregon" } },

@@ -9,9 +9,10 @@ import { QuoteReveal } from "@/components/estimate/QuoteReveal"
 import type { DeliveryState } from "@/components/estimate/BookingPanel"
 import type { BookingRecord } from "@/lib/booking"
 import type { QuoteResult } from "@/lib/quote"
+import { tripFeeStandard, tripFeeWaived } from "@/config/pricing"
 import {
+  baseFromPrice,
   categories,
-  fromPrice,
   priceRow,
   servicesBySlug,
   tierFromPrice,
@@ -327,7 +328,11 @@ function EstimateSidebar({
 }) {
   const count = items.length
   const medianTotal = items.reduce((sum, it) => sum + it.row.median, 0)
-  const fromTotal = items.reduce((sum, it) => sum + fromPrice(it.slug), 0)
+  const fromTotal = Math.max(
+    0,
+    items.reduce((sum, it) => sum + baseFromPrice(it.slug), 0) -
+      (tripFeeWaived && count > 0 ? tripFeeStandard : 0),
+  )
   const hasDescription = description.trim().length > 0
   const currentStep = STEPS[step] ?? STEPS[0]!
 
@@ -390,7 +395,7 @@ function EstimateSidebar({
                   </div>
                 </div>
                 <p className="shrink-0 text-right font-display text-[0.98rem] font-semibold tabular-nums leading-tight text-ember-bright">
-                  from {tierFromPrice(it.slug)}
+                  from {count === 1 ? tierFromPrice(it.slug) : formatUsd(baseFromPrice(it.slug))}
                 </p>
               </li>
             ))}
@@ -416,8 +421,14 @@ function EstimateSidebar({
             </div>
             <p className="mt-2.5 flex items-start gap-2 text-[0.74rem] leading-relaxed text-mist/50">
               <Icon name="spark" size={13} className="mt-0.5 shrink-0 text-ember" />
-              {count > 1 ? `${count} services, one visit, one trip fee. ` : ""}
-              Final itemized price on step 4 — always 20–30% below the Oregon median.
+              {count > 1
+                ? `${count} services, one visit${tripFeeWaived ? ", trip fee waived" : ", one trip fee"}. `
+                : tripFeeWaived
+                  ? `Trip fee waived — ${formatUsd(tripFeeStandard)} off. `
+                  : ""}
+              {tripFeeWaived
+                ? "Final itemized price on step 4 — 20–30% below the median, with the trip fee waived."
+                : "Final itemized price on step 4 — always 20–30% below the Oregon median."}
             </p>
           </div>
         ) : null}
@@ -429,11 +440,15 @@ function EstimateSidebar({
           <ul className="mt-3 space-y-2.5 text-[0.81rem] leading-snug text-mist/70">
             <li className="flex items-start gap-2.5">
               <Icon name="shield" size={15} className="mt-0.5 shrink-0 text-ember" />
-              20–30% below the Oregon median — every estimate
+              {tripFeeWaived
+                ? "20–30% below the Oregon median, with the trip fee waived"
+                : "20–30% below the Oregon median — every estimate"}
             </li>
             <li className="flex items-start gap-2.5">
               <Icon name="quote" size={15} className="mt-0.5 shrink-0 text-ember" />
-              Itemized: labor, materials and trip fee
+              {tripFeeWaived
+                ? "Itemized: labor, materials and waived trip fee"
+                : "Itemized: labor, materials and trip fee"}
             </li>
             <li className="flex items-start gap-2.5">
               <Icon name="lock" size={15} className="mt-0.5 shrink-0 text-ember" />
@@ -936,7 +951,9 @@ export function EstimateFlow({
               </h1>
               <p className="lead mt-5 max-w-2xl">
                 Answer a few quick questions and see a real, itemized price built on Oregon benchmarks — always
-                20–30% below the typical median. No account, no phone calls, no pressure.
+                20–30% below the typical median
+                {tripFeeWaived ? `, and the trip fee is waived (${formatUsd(tripFeeStandard)} off)` : ""}. No account,
+                no phone calls, no pressure.
               </p>
             </div>
 
@@ -1158,8 +1175,11 @@ export function EstimateFlow({
                             <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-ember">
                               In this estimate · {items.length} {items.length === 1 ? "service" : "services"}
                             </p>
-                            {items.length > 1 ? (
-                              <p className="text-[0.76rem] text-mist/50">One visit · one trip fee</p>
+                            {items.length > 1 || tripFeeWaived ? (
+                              <p className="text-[0.76rem] text-mist/50">
+                                {items.length > 1 ? "One visit · " : ""}
+                                {tripFeeWaived ? "trip fee waived" : "one trip fee"}
+                              </p>
                             ) : null}
                           </div>
                           <ul className="mt-2.5 flex flex-wrap gap-2">
@@ -1183,8 +1203,8 @@ export function EstimateFlow({
                           <div className="mt-4 flex flex-col gap-3 border-t border-ember/15 pt-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-[0.82rem] text-mist/60">
                               {items.length === 1
-                                ? "1 service selected · about 60 seconds to your price."
-                                : `${items.length} services selected · one visit, one trip fee, one itemized price.`}
+                                ? `1 service selected · about 60 seconds to your price${tripFeeWaived ? " · trip fee waived" : ""}.`
+                                : `${items.length} services selected · one visit, ${tripFeeWaived ? "trip fee waived" : "one trip fee"}, one itemized price.`}
                             </p>
                             <button
                               type="button"
@@ -1279,7 +1299,9 @@ export function EstimateFlow({
                       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-mist/10 pt-5 text-[0.8rem] text-mist/55">
                         <span className="inline-flex items-center gap-2">
                           <Icon name="shield" size={15} className="text-ember" />
-                          20–30% below the Oregon median
+                          {tripFeeWaived
+                            ? "20–30% below the Oregon median + waived trip fee"
+                            : "20–30% below the Oregon median"}
                         </span>
                         <span className="inline-flex items-center gap-2">
                           <Icon name="lock" size={15} className="text-ember" />
@@ -1328,7 +1350,7 @@ export function EstimateFlow({
                             </h2>
                             <p className="mt-1 max-w-lg text-[0.86rem] leading-relaxed text-mist/55">
                               {multi
-                                ? "Set the size of each job below — we'll bundle everything into one visit with a single trip fee."
+                                ? `Set the size of each job below — we'll bundle everything into one visit ${tripFeeWaived ? "and waive the trip fee" : "with a single trip fee"}.`
                                 : primaryItem.service.summary}
                             </p>
                           </div>
@@ -1792,8 +1814,8 @@ export function EstimateFlow({
                             </p>
                             <p className="mt-2 flex items-start gap-2 text-[0.8rem] leading-relaxed text-mist/55">
                               <Icon name="spark" size={14} className="mt-0.5 shrink-0 text-ember" />
-                              Your Heart &amp; Hammer price will land 20–30% below this median — shown on the next
-                              screen.
+                              Your Heart &amp; Hammer price will land 20–30% below this median
+                              {tripFeeWaived ? ", and the trip fee is waived" : ""} — shown on the next screen.
                             </p>
                           </div>
 
