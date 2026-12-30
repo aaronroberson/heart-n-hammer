@@ -27,6 +27,7 @@ export type UiIconName =
   | "message"
   | "alert"
   | "spinner"
+  | "heartHammer"
 
 type AllIconName = IconName | UiIconName
 
@@ -168,6 +169,8 @@ const STROKE_NODES: Partial<Record<AllIconName, React.ReactNode>> = {
       <path d="m16.6 4.2 3.2 3.2" />
     </>
   ),
+  /* Combined heart-hammer mark: heart silhouette integrated with hammer claw */
+  heartHammer: <path d="M12 14c1.5 0 3-1.3 3-3v-2c0-1.5-1.3-3-3-3s-3 1.3-3 3v2c0 1.5 1.3 3 3 3m0 2c-2.2 0-4-1.8-4-4h2c0 1.5 1.3 3 3 3s3-1.5 3-3h-2c0 2.2 1.8 4 4 4s4-1.8 4-4h-2c0 1.5 1.3 3 3 3s3-1.5 3-3h-3a4 4 0 0 1-4 4Z" />,
   spark: (
     <>
       <path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9z" />

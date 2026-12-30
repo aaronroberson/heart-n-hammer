@@ -15,8 +15,9 @@ interface LogoMarkProps {
    * Hammer silhouette. "classic" is the compact brand mark; "framing" is a
    * carpenter's claw hammer (flat striking face + curved claw + flared grip)
    * used for the oversized watermark behind the closing CTA.
+   * "heartHammer" is a combined mark integrating a heart with a hammer claw.
    */
-  hammerVariant?: "classic" | "framing"
+  hammerVariant?: "classic" | "framing" | "heartHammer"
 }
 
 /**
@@ -60,7 +61,6 @@ export function LogoMark({
     const id = window.setInterval(tap, 7000)
     return () => window.clearInterval(id)
   }, [animate, reduce, tap])
-
   const titleId = useMemo(() => `logo-${Math.random().toString(36).slice(2, 8)}`, [])
 
   return (
@@ -113,7 +113,7 @@ export function LogoMark({
               />
               {/* framing-hammer head: striking face left, waist, eye, curved claw right */}
               <path
-                d="M14.7 9.3H19.6C20.4 9.3 21 9.9 21.2 10.7L21.4 10.9H22.8C23.4 10.9 23.9 10.5 24.4 10C24.8 9.6 25.2 9.5 25.8 9.5H29.4C33.8 9.5 37.1 11.9 39 16.5C39.5 17.7 38.7 18.9 37.4 18.5C36.7 18.3 36.1 17.5 35.4 16.4C33.9 14.2 31.3 13.7 29.3 14.9C28.6 15.3 28.2 16.1 28 17C27.8 18 27.1 18.8 25.8 18.8H24.8C24.1 18.8 23.6 18.3 23.3 17.7L23.1 17.5H21.7L21.4 17.8C21.1 18.4 20.6 18.8 19.9 18.8H14.8C13.8 18.8 13.2 18.1 13.2 17.1V10.9C13.2 10 13.9 9.3 14.7 9.3Z"
+                d="M14.7 9.3H19.6C20.4 9.3 21 9.9 21.2 10.7L21.4 10.9H22.8C23.4 10.9 23.9 10.5 24.4 10C24.8 9.6 25.2 9.5 25.8 9.5H29.4C33.8 9.5 37.1 11.9 39 16.5C39.5 17.7 38.7 18.9 37.4 18.5C36.7 18.3 36.1 17.5 35.4 16.4C33.9 14.2 31.3 13.7 29.3 14.9C28.6 15.3 28.2 16.1 28 17C27.8 18 27.1 18.8 25.8 18.8H24.8C24.1 18.8 23.6 18.3 23.3 17.7L23.1 17.5H21.7L21.4 17.8C21.1 18.4 20.6 18.8 19.9 18.8H14.8C13.8 18.8 13.2 18.1 13.2 17.1V12.9C13.2 11.9 13.9 10.2 14.7 10.2Z"
                 fill="rgb(var(--ember))"
               />
               {/* face highlight */}
@@ -123,6 +123,25 @@ export function LogoMark({
                 strokeWidth="1"
                 strokeLinecap="round"
               />
+            </>
+          ) : hammerVariant === "heartHammer" ? (
+            <>
+              {/* heart-negative-space hammer head */}
+              <path
+                d="M12 14c1.5 0 3-1.3 3-3v-2c0-1.5-1.3-3-3-3s-3 1.3-3 3v2c0 1.5 1.3 3 3 3m0 2c-2.2 0-4-1.8-4-4h2c0 1.5 1.3 3 3 3s3-1.5 3-3h-2c0 2.2 1.8 4 4 4s4-1.8 4-4h-2c0 1.5 1.3 3 3 3s3-1.5 3-3h-3a4 4 0 0 1-4 4Z"
+                fill="currentColor"
+              />
+              {/* heart outline within hammer head */}
+              <path
+                d="M16 16c0-2.2-1.8-4-4-4s-4 1.8-4 4v2c0 2.2 1.8 4 4 4s4-1.8 4-4v-2Z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              {/* hammer handle */}
+              <rect x="21" y="12" width="3" height="20" rx="1" fill="currentColor" />
+              {/* hammer head highlight */}
+              <path d="M14 12h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </>
           ) : (
             <>
