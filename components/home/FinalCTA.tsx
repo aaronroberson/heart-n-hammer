@@ -26,7 +26,7 @@ export function FinalCTA() {
           <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-white/10 text-green-400">
             <LogoMark size={34} animate title={null} className="opacity-25" />
           </span>
-          <h2 id="final-cta-heading" className="mx-auto mt-7 max-w-4xl text-display text-mist opacity-75">
+          <h2 id="final-cta-heading" className="mx-auto mt-7 max-w-4xl text-display text-mist">
             Let&apos;s fix it. <span className="italic text-white">Properly.</span>
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-body-lg text-mist/70">
