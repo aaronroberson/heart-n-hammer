@@ -16,6 +16,7 @@ export function FinalCTA() {
           size={560}
           animate={false}
           title={null}
+          hammerVariant="framing"
           className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 text-mist/[0.035] lg:block"
         />
       </div>

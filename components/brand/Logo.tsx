@@ -11,13 +11,25 @@ interface LogoMarkProps {
   animate?: boolean
   /** Accessible label; pass null when decorative (wordmark already labels the link). */
   title?: string | null
+  /**
+   * Hammer silhouette. "classic" is the compact brand mark; "framing" is a
+   * carpenter's claw hammer (flat striking face + curved claw + flared grip)
+   * used for the oversized watermark behind the closing CTA.
+   */
+  hammerVariant?: "classic" | "framing"
 }
 
 /**
  * Heart & Hammer mark: a heart being tapped by a hammer.
  * Micro-animation: hammer winds up, strikes, heart pulses (heartbeat), settles.
  */
-export function LogoMark({ size = 40, className, animate = true, title = "Heart & Hammer" }: LogoMarkProps) {
+export function LogoMark({
+  size = 40,
+  className,
+  animate = true,
+  title = "Heart & Hammer",
+  hammerVariant = "classic",
+}: LogoMarkProps) {
   const reduce = useReducedMotion()
   const hammer = useAnimationControls()
   const heart = useAnimationControls()
@@ -92,12 +104,36 @@ export function LogoMark({ size = 40, className, animate = true, title = "Heart 
         initial={{ rotate: 0 }}
       >
         <g transform="rotate(38 26 24)">
-          {/* handle */}
-          <rect x="24.2" y="15" width="3.4" height="24" rx="1.7" fill="rgb(var(--ember))" />
-          {/* head */}
-          <path d="M14.5 10.2h21.2c1 0 1.8.8 1.8 1.8v4.4c0 1-.8 1.8-1.8 1.8h-6.3l-2-2.1h-4.2l-2 2.1h-6.7c-1 0-1.8-.8-1.8-1.8V12c0-1 .8-1.8 1.8-1.8Z" fill="rgb(var(--ember))" />
-          {/* highlight */}
-          <path d="M17 12.6h13" stroke="rgb(255 255 255 / 0.45)" strokeWidth="1.1" strokeLinecap="round" />
+          {hammerVariant === "framing" ? (
+            <>
+              {/* flared carpenter's grip */}
+              <path
+                d="M24.3 15.2h3.4c.5 0 .9.4.9.9l.9 18.4c.1 1.8-1 3.2-2.8 3.2h-1.4c-1.8 0-2.9-1.4-2.8-3.2l.9-18.4c0-.5.4-.9.9-.9Z"
+                fill="rgb(var(--ember))"
+              />
+              {/* framing-hammer head: striking face left, waist, eye, curved claw right */}
+              <path
+                d="M14.7 9.3H19.6C20.4 9.3 21 9.9 21.2 10.7L21.4 10.9H22.8C23.4 10.9 23.9 10.5 24.4 10C24.8 9.6 25.2 9.5 25.8 9.5H29.4C33.8 9.5 37.1 11.9 39 16.5C39.5 17.7 38.7 18.9 37.4 18.5C36.7 18.3 36.1 17.5 35.4 16.4C33.9 14.2 31.3 13.7 29.3 14.9C28.6 15.3 28.2 16.1 28 17C27.8 18 27.1 18.8 25.8 18.8H24.8C24.1 18.8 23.6 18.3 23.3 17.7L23.1 17.5H21.7L21.4 17.8C21.1 18.4 20.6 18.8 19.9 18.8H14.8C13.8 18.8 13.2 18.1 13.2 17.1V10.9C13.2 10 13.9 9.3 14.7 9.3Z"
+                fill="rgb(var(--ember))"
+              />
+              {/* face highlight */}
+              <path
+                d="M15.6 11.2v5.8"
+                stroke="rgb(255 255 255 / 0.42)"
+                strokeWidth="1"
+                strokeLinecap="round"
+              />
+            </>
+          ) : (
+            <>
+              {/* handle */}
+              <rect x="24.2" y="15" width="3.4" height="24" rx="1.7" fill="rgb(var(--ember))" />
+              {/* head */}
+              <path d="M14.5 10.2h21.2c1 0 1.8.8 1.8 1.8v4.4c0 1-.8 1.8-1.8 1.8h-6.3l-2-2.1h-4.2l-2 2.1h-6.7c-1 0-1.8-.8-1.8-1.8V12c0-1 .8-1.8 1.8-1.8Z" fill="rgb(var(--ember))" />
+              {/* highlight */}
+              <path d="M17 12.6h13" stroke="rgb(255 255 255 / 0.45)" strokeWidth="1.1" strokeLinecap="round" />
+            </>
+          )}
         </g>
       </motion.g>
     </svg>
